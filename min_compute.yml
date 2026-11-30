@@ -7,7 +7,7 @@
 # A validator downloads a small dataset every 30 minutes, scores it, and sets weights. It needs a small machine
 # that stays on, and no GPU.
 
-version: '0.3.0'  # matches the release of this repository
+version: '0.5.0'  # matches the release of this repository
 
 compute_spec:
 

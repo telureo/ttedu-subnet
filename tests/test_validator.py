@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from edu_subnet.dataset import EARLIER_POLICY, SCORING_POLICY
+from edu_subnet.dataset import FIXED_WINDOW_POLICY, SCORING_POLICY
 from edu_subnet import scoring
 from edu_subnet.validator import Neuron, SpotChecker, plan_weights, run
 
@@ -62,7 +62,30 @@ def test_a_lecture_still_waiting_for_youtube_counts_for_nothing():
 
 def test_the_earlier_policy_still_gives_the_same_weights():
     rows = [row("1", "hotA@100", 6000, eligibility_start_at=None), row("2", "hotB@200", 3000, eligibility_start_at=None)]
-    assert shares(dataset(*rows, policy=EARLIER_POLICY)) == pytest.approx({1: 2 / 3, 2: 1 / 3})
+    assert shares(dataset(*rows, policy=FIXED_WINDOW_POLICY)) == pytest.approx({1: 2 / 3, 2: 1 / 3})
+
+
+def test_a_lecture_whose_window_stood_still_on_hold_counts_until_its_later_end():
+    # Its window opened 80 hours ago, so it closed 8 hours ago. It stood still for 12 hours while its reward was on
+    # hold, so it counts for 4 hours more.
+    old_end = NOW - timedelta(hours=128)
+    held = row("1", "hotA@100", 600, actual_end_at=old_end.isoformat(),
+               eligibility_start_at=(old_end + timedelta(hours=48)).isoformat(), paused_minutes=12 * 60)
+    other = row("2", "hotB@200", 200)
+    assert shares(dataset(held, other)) == pytest.approx({1: 0.75, 2: 0.25})
+    # Without the pause it is over, and under the policy before this one the pause isn't read at all.
+    assert shares(dataset({**held, "paused_minutes": 0}, other)) == {2: 1.0}
+    assert shares(dataset(held, other, policy="edu-v2")) == {2: 1.0}
+    # 4 hours later the longer window is over too.
+    later = NOW + timedelta(hours=4)
+    fresh = {"fetched_at": (later - timedelta(minutes=10)).isoformat()}
+    assert plan_weights(dataset({**held, **fresh}, {**other, **fresh}, read_at=later), NEURONS, "owner", later,
+                        burn_rate=0).weights == {2: 1.0}
+
+
+def test_a_lecture_on_hold_counts_for_nothing_while_it_is_listed_as_disqualified():
+    held = row("1", "hotA@100", 600, disqualified=True, paused_minutes=0)
+    assert shares(dataset(held, row("2", "hotB@200", 200))) == {2: 1.0}
 
 
 def test_a_reregistered_hotkey_does_not_inherit_old_lectures():

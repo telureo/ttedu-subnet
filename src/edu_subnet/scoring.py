@@ -4,7 +4,7 @@ Validators and the platform's ranking display use this same code, so there is no
 second reward formula. Minutes are integers and weights are exact fractions.
 """
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 from typing import Iterable
@@ -31,6 +31,7 @@ class LectureRecord:
     completed: bool = True       # a valid delivered platform session
     disqualified: bool = False   # excluded under a published, auditable decision
     window_start_at: datetime | None = None  # YouTube's first answer opened the 72 hours; None until then
+    paused: timedelta = timedelta(0)         # how long the window stood still while the reward was on hold
 
 
 def is_scored(record: LectureRecord, at: datetime, eligible_miners: set[str]) -> bool:
@@ -38,7 +39,7 @@ def is_scored(record: LectureRecord, at: datetime, eligible_miners: set[str]) ->
     return (record.completed
             and not record.disqualified
             and record.miner in eligible_miners
-            and timing.in_scoring_window(record.window_start_at, at)
+            and timing.in_scoring_window(record.window_start_at, at, record.paused)
             and record.live_minutes is not None
             and record.fetched_at is not None
             and timing.is_fresh(record.fetched_at, at))
@@ -99,7 +100,7 @@ def awaiting_analytics(record: LectureRecord, at: datetime) -> bool:
     without a number yet."""
     if record.window_start_at is None:
         return at < timing.waiting_ends_at(record.actual_end_at)
-    return (at < timing.window_closes_at(record.window_start_at)
+    return (at < timing.window_closes_at(record.window_start_at, record.paused)
             and (at < record.window_start_at or record.live_minutes is None))
 
 

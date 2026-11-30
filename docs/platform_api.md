@@ -1,6 +1,6 @@
 # Platform API used by the subnet
 
-This is the whole contract between the public subnet code and the private platform. The `ttedu` CLI calls only these endpoints. Versions: dataset `edu-v2` (`edu_subnet.dataset.SCORING_POLICY`, which still reads `edu-v1`), signed requests `edu-request-v1` (`edu_subnet.protocol.PREFIX`). Times are ISO 8601 in UTC.
+This is the whole contract between the public subnet code and the private platform. The `ttedu` CLI calls only these endpoints. Versions: dataset `edu-v3` (`edu_subnet.dataset.SCORING_POLICY`, which still reads `edu-v2` and `edu-v1`), signed requests `edu-request-v1` (`edu_subnet.protocol.PREFIX`). Times are ISO 8601 in UTC.
 
 ## Signed requests
 
@@ -73,17 +73,18 @@ Profile limits: the name is at most 40 characters and unique across agencies reg
 How a lecture's clock runs (`edu_subnet.timing`):
 
 - 48 hours after it ends (`checking_from`), the platform checks YouTube Analytics every 30 minutes.
-- The first check YouTube answers with the lecture's live watch-minutes opens its scoring window, at that check's due time (`eligibility_start_at`). The window lasts exactly 72 hours (`eligibility_end_at`), however late the answer came.
+- The first check YouTube answers with the lecture's live watch-minutes opens its scoring window, at that check's due time (`eligibility_start_at`). The window lasts exactly 72 hours, however late the answer came, and longer by the time it stood still while the lecture's reward was on hold (`paused_minutes`). It ends at `eligibility_end_at`.
 - Every reading in the window replaces the last one, so the number is always YouTube's latest.
 - A lecture YouTube hasn't answered for by `checking_until` (7 days of checks) never opens a window and leaves the dataset.
 
 ```json
-{"scoring_policy": "edu-v2", "read_at": "…", "network": "…", "netuid": 0, "row_count": 1,
+{"scoring_policy": "edu-v3", "read_at": "…", "network": "…", "netuid": 0, "row_count": 1,
  "lectures": [{
    "lecture_id": "…", "tutor_id": "…", "video_id": "…", "channel_id": "UC…",
    "miner": "5…@1234", "miner_hotkey": "5…", "registration_block": 1234,
    "actual_start_at": "…", "actual_end_at": "…",
    "checking_from": "…", "checking_until": "…", "eligibility_start_at": "… | null", "eligibility_end_at": "… | null",
+   "paused_minutes": 0,
    "completed": true, "disqualified": false,
    "status": "ok | pending | failing",
    "live_minutes": 120, "latest_slot": 3, "scheduled_fetch_at": "…", "fetched_at": "…",
@@ -95,7 +96,7 @@ How a lecture's clock runs (`edu_subnet.timing`):
 
 `eligibility_start_at`, `eligibility_end_at`, `live_minutes` and `fetched_at` are `null` until YouTube's first answer, and `status` is `pending` until then. `latest_slot` counts checks from `checking_from` (0, 1, 2, …). A validator counts a lecture only inside its window, and refuses the whole dataset if a window opens anywhere but at one of the lecture's checks (`edu_subnet.timing.is_window_start`). `query` is the exact YouTube Analytics request, so a validator can repeat it with its own read-only access.
 
-`disqualified` is `true` for a lecture Telureo excluded by a decision, and also while a lecture's reward is on hold. When a hold is lifted, the lecture's `eligibility_start_at` is a later one of its checks than before. `miner` names another hotkey and block once Telureo has approved the agency's change of hotkey. So take each dataset as it is, and keep nothing from an earlier one.
+`disqualified` is `true` for a lecture Telureo excluded by a decision, and also while a lecture's reward is on hold. `paused_minutes` is the time the lecture's window stood still on hold so far: whole 30-minute steps, 30 days at most. A validator adds it to the window's 72 hours, and refuses the whole dataset for a pause that can't be (`edu_subnet.timing.is_pause`). Under `edu-v2` there was no pause: a lifted hold moved `eligibility_start_at` to a later one of the lecture's checks. `miner` names another hotkey and block once Telureo has approved the agency's change of hotkey. So take each dataset as it is, and keep nothing from an earlier one.
 
 ## Status (signed)
 
