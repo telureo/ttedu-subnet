@@ -11,6 +11,7 @@ This page is the short path from a wallet to a working agency. The complete guid
 - [4. Bring your tutors](#4-bring-your-tutors)
 - [5. Credit](#5-credit)
 - [Day to day](#day-to-day)
+- [Change your agency's keys](#change-your-agencys-keys)
 - [Rules that affect your rewards](#rules-that-affect-your-rewards)
 
 ## What you need
@@ -79,7 +80,8 @@ Your agency gets its own public page as soon as it has a name, at `telureo.com/a
 Each lecture your tutors book uses 2 credits of your agency's credit. That keeps booking open to real teaching and closed to spam.
 
 - A credit costs 50 alpha, the token of subnet 35. That price is fixed.
-- Your agency starts with 2 welcome credits, enough for its first lecture.
+- Your agency starts with no credits, so buy its first ones before your tutors book.
+- Two more things use credits. A tutor's second move of a lecture uses 1 credit (the first move is free). Booking a lecture again that did not take place uses 1 credit the first time and 2 the second.
 - You buy credits under **Credit** in your dashboard, from any wallet that holds the subnet's alpha. Your agency's own miner wallet works too, so the alpha your agency earns can pay for its credits.
 - A used credit is never refunded, and credits can't be turned back into alpha.
 
@@ -96,12 +98,30 @@ ttedu status                             # what Telureo knows about your hotkey
 
 Every command asks for a wallet, hotkey, or tutor you leave out. It also takes the usual `--wallet.name`, `--wallet.hotkey`, and `--wallet.path`.
 
+## Change your agency's keys
+
+Your agency is its hotkey. When that hotkey is lost, is no longer safe, or left the subnet, you can move the agency to a new one. Everything that is your agency's moves with it: its page and name, your account, your tutors and their booked lectures, your credit, and your standing.
+
+1. Register the new hotkey on subnet 35.
+2. Run `ttedu miner signup` with the new wallet. It signs with the new hotkey and the coldkey that owns it, and prints a link.
+3. Open the link while you're signed in to your agency's account. Choose **A new hotkey for** your agency, and say why in a sentence or two.
+4. A person on the Telureo team reads the request and answers by email. Until then your agency runs on the hotkey it has. Keep the new hotkey registered.
+
+Good to know:
+
+- Lectures that are still inside their 72 hours count for the new hotkey from the moment the change is approved.
+- A change is possible once in 30 days. It waits while a case about your agency is open, while a reward is on hold, or while a payment for credits is on its way.
+- A new hotkey under the same coldkey is the simplest to approve. With another coldkey the team asks you to confirm the request first.
+
+**After a coldkey swap on the chain** your hotkey stays the same, so no request is needed. Run `ttedu miner signup` again and open the link while you're signed in. Your account then has the new coldkey.
+
 ## Rules that affect your rewards
 
 - **Your score is your tutors' live audience.** Only live watch-minutes count, each lecture for 72 hours. [Incentive mechanism](incentive_mechanism.md) has every rule.
 - **One lecture per tutor per day (UTC)**, 10 to 120 minutes long.
 - **A lecture counts for the registration it was booked under.** A tutor who switches agency takes their booked lectures along. Lectures already streamed stay with the old agency.
-- **If your hotkey is deregistered**, lectures streamed for that registration earn no rewards, and your tutors can switch at once.
+- **If your hotkey is deregistered**, lectures streamed for that registration earn no rewards, and your tutors can switch at once. To keep your agency, [move it to a new hotkey](#change-your-agencys-keys).
+- **A reward can be put on hold.** When Telureo suspects spam, fake views, or reward farming in a lecture, the lecture earns nothing while the team looks. You and the tutor each get an email, and one of you can answer within 7 days. If nothing is wrong, the hold is lifted, and the lecture counts again and gets back the hours it missed. [A reward on hold](https://docs.telureo.com/rules/moderation/#a-reward-on-hold) has the details.
 - **Your agency answers for its tutors' lectures.** Violations of Telureo's rules give your agency points, and at 5 points in 30 days it can't book for 30 days. [How moderation works](https://docs.telureo.com/rules/moderation/) has every level, and how to appeal.
 
 Questions about your agency: [write to us](https://telureo.com/company#contact).
