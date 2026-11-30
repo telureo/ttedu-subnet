@@ -38,6 +38,7 @@ The details that matter:
 - **The latest value counts.** YouTube can change a number after its first answer, for example when its spam filter removes views. Each reading replaces the last, so the score follows YouTube.
 - **Freshness.** A number counts only while it is less than 60 minutes old. If Telureo can't read a new number in time, the lecture stops counting until a new reading arrives.
 - **The waiting limit.** Checking goes on for 7 days. A lecture YouTube hasn't answered for by then never opens a window and is never counted.
+- **A hold moves the window.** When Telureo suspects spam, fake views, or reward farming in a lecture, it can put the lecture's reward on hold while it looks, and the lecture doesn't count for that time. If the hold is lifted, the window starts later by the time the hold took, again at one of the lecture's checks, so the lecture gets its counting time back. The start is never later than the last check of the 7 days.
 
 The clock is [`timing.py`](../src/edu_subnet/timing.py).
 
@@ -46,8 +47,8 @@ The clock is [`timing.py`](../src/edu_subnet/timing.py).
 At any moment, a lecture counts when all of these are true:
 
 1. It was a delivered lecture on Telureo.
-2. It isn't disqualified. Telureo can exclude a lecture that breaks its published rules, and each decision is logged with its reason.
-3. Its miner registration is on the subnet now. A registration is the hotkey together with the block it registered at. A lecture belongs to the registration its tutor belonged to when the lecture was booked, and it never moves to another one. A hotkey that deregisters and registers again is a new registration, so its old lectures don't count for the new one.
+2. It isn't disqualified. Telureo can exclude a lecture that breaks its published rules, and each decision is logged with its reason. A lecture whose reward is on hold is listed as disqualified until the hold ends.
+3. Its miner registration is on the subnet now. A registration is the hotkey together with the block it registered at. A lecture belongs to the registration its tutor belonged to when the lecture was booked. A hotkey that deregisters and registers again is a new registration, so its old lectures don't count for the new one. A lecture comes to another hotkey in one case only: when Telureo approves an agency's request to change its hotkey, the agency's registration becomes the new hotkey's, and its lectures count for the new hotkey from then on.
 4. The moment is inside the lecture's 72-hour window.
 5. It has a number, and that number is fresh.
 
@@ -100,7 +101,7 @@ A validator burns the round, instead of scoring, when any of these is true of th
 - It names a scoring policy this code doesn't know.
 - Its row count doesn't match its lectures.
 - It lists a lecture twice.
-- A window opens anywhere but at one of the lecture's own checks: 48 hours after its end plus a whole number of 30-minute steps, within the 7 days. A window can't be moved.
+- A window opens anywhere but at one of the lecture's own checks: 48 hours after its end plus a whole number of 30-minute steps, within the 7 days. The start can differ between two datasets only after a hold was lifted, and then it is a later one of those checks. So a validator takes each dataset as it is and keeps no window from an earlier one.
 - It was read more than 5 minutes away from the validator's own clock.
 
 These checks are in [`dataset.py`](../src/edu_subnet/dataset.py) and [`validator.py`](../src/edu_subnet/validator.py).

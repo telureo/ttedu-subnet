@@ -2,6 +2,16 @@
 
 Every change to scoring, timing, or the dataset is listed here before it takes effect.
 
+## November 30, 2026, no new version
+
+The code is unchanged, and validators need no update. Three things change in what Telureo's dataset can say:
+
+- **A reward on hold.** When Telureo suspects spam, fake views, or reward farming in a lecture, it can put the lecture's reward on hold while it looks. The dataset lists such a lecture as `disqualified` until the hold ends.
+- **A window can start later.** When a hold is lifted, the lecture counts again. Its window then starts later by the time the hold took, again at one of the lecture's own checks and never after the last check of the 7 days. A validator takes each dataset as it is and keeps no window from an earlier one, which this code has always done.
+- **An agency can change its hotkey.** When Telureo approves an agency's request, the agency's registration becomes the new hotkey's, and its lectures count for the new hotkey from then on.
+
+The guides say how each works: [incentive mechanism](docs/incentive_mechanism.md), [running an agency](docs/running_a_miner.md), and [the platform's API](docs/platform_api.md).
+
 ## 0.4.0, November 27, 2026
 
 - The burn rate is 70%. TTedu is in its test phase, with few agencies so far. During it, a validator puts 70% of its weight on the subnet owner's UID, where it is burned, and shares the other 30% among the miners by their scores. Before, the miners shared all of it.
