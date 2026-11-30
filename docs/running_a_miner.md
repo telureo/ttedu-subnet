@@ -64,7 +64,9 @@ From then on you sign in on telureo.com like anyone else. Your dashboard is wher
 
 ## 4. Bring your tutors
 
-Tutors choose an agency by its name and ask to join. Their requests appear under **Tutors** in your dashboard, with each tutor's name, subjects, and LinkedIn profile. Approve or decline each one. A request stays open for 7 days.
+Tutors choose an agency by its name and ask to join. You get an email each time a tutor asks. Their requests appear under **Tutors** in your dashboard, with each tutor's name, subjects, and LinkedIn profile. Approve or decline each one, and the tutor gets your answer by email. A request stays open for 7 days.
+
+Telureo's team can answer a request too, in your place: when a request has waited a long time, or when you ask. The same rules apply, such as your 5 places. You get an email whenever it does, and you can remove a tutor as always.
 
 You can answer from the command line instead:
 
