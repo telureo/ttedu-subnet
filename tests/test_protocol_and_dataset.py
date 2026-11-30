@@ -1,8 +1,8 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from edu_subnet.dataset import EARLIER_POLICY, SCORING_POLICY, miner_ref, parse_dataset
+from edu_subnet.dataset import EARLIER_POLICIES, FIXED_WINDOW_POLICY, SCORING_POLICY, miner_ref, parse_dataset
 from edu_subnet.protocol import authorization_message, request_payload
 
 UTC = timezone.utc
@@ -36,12 +36,35 @@ def dataset(row_changes=None, **changes):
 
 
 def test_parse_dataset():
-    assert SCORING_POLICY == "edu-v2"
+    assert SCORING_POLICY == "edu-v3" and EARLIER_POLICIES == ("edu-v2", "edu-v1")
     read_at, records = parse_dataset(dataset())
     assert read_at == datetime(2026, 10, 16, 10, 45, tzinfo=UTC)
     assert records[0].live_minutes == 120 and records[0].miner == "5Fhot@1"
     assert records[0].fetched_at == datetime(2026, 10, 16, 10, 30, tzinfo=UTC)
     assert records[0].window_start_at == datetime(2026, 10, 16, 10, 0, tzinfo=UTC)
+    assert records[0].paused == timedelta(0)  # a row that names no pause had none
+
+
+def test_a_window_that_stood_still_on_hold_is_read_with_its_pause():
+    _, records = parse_dataset(dataset({"paused_minutes": 12 * 24 * 60}))
+    assert records[0].paused == timedelta(days=12)
+    assert records[0].window_start_at == datetime(2026, 10, 16, 10, 0, tzinfo=UTC)  # the start stays where it was
+
+
+def test_a_pause_that_can_not_be_is_refused():
+    for minutes in (-30, 45, 30 * 24 * 60 + 30, 30.0, "60", True, None):
+        with pytest.raises(ValueError):
+            parse_dataset(dataset({"paused_minutes": minutes}))
+    _, records = parse_dataset(dataset({"paused_minutes": 30 * 24 * 60}))  # 30 days, the most
+    assert records[0].paused == timedelta(days=30)
+
+
+def test_the_policy_before_this_one_is_still_read_and_knows_no_pause():
+    _, records = parse_dataset(dataset({"paused_minutes": 600}, scoring_policy="edu-v2"))
+    assert records[0].paused == timedelta(0)
+    assert records[0].window_start_at == datetime(2026, 10, 16, 10, 0, tzinfo=UTC)
+    with pytest.raises(ValueError):  # and it still refuses a window that opens anywhere but at a check
+        parse_dataset(dataset({"eligibility_start_at": "2026-10-16T10:01:00+00:00"}, scoring_policy="edu-v2"))
 
 
 def test_a_lecture_youtube_has_not_answered_for_has_no_window():
@@ -60,7 +83,7 @@ def test_a_window_that_opens_anywhere_but_at_a_check_is_refused():
 
 
 def test_the_earlier_policy_is_still_read_with_its_fixed_window():
-    _, records = parse_dataset(dataset({"eligibility_start_at": None}, scoring_policy=EARLIER_POLICY))
+    _, records = parse_dataset(dataset({"eligibility_start_at": None}, scoring_policy=FIXED_WINDOW_POLICY))
     assert records[0].window_start_at == datetime(2026, 10, 16, 10, 0, tzinfo=UTC)  # the end + 48 hours
 
 

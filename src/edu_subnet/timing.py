@@ -9,6 +9,9 @@ Every lecture keeps its own clock, from the minute it actually ends:
 - During the window every reading replaces the last one, so the score is always YouTube's latest value. YouTube can
   still change it, for example when its spam filter removes views.
 - A lecture YouTube hasn't answered for within 7 days of checking never opens a window and is never counted.
+- While Telureo has a lecture's reward on hold, the lecture doesn't count and its window stands still. When the hold
+  is lifted the window goes on, longer by the time it stood still (`paused`), so the lecture still counts for its
+  72 hours. A window never opens later for that: its start stays where it was.
 
 Every datetime must be timezone-aware; the backend works in UTC (F-33).
 """
@@ -22,6 +25,7 @@ WINDOW_LENGTH = FETCH_INTERVAL * SLOT_COUNT   # 72 hours, from YouTube's first a
 WAIT_LIMIT = timedelta(days=7)                # how long checking waits for YouTube's first answer
 WAIT_CHECKS = WAIT_LIMIT // FETCH_INTERVAL    # 336 checks
 FRESHNESS_LIMIT = timedelta(minutes=60)
+PAUSE_LIMIT = timedelta(days=30)              # the longest a window can stand still while a reward is on hold
 # YouTube Analytics reports by Pacific-time day; only the query dates use it.
 REPORTING_TZ = ZoneInfo("America/Los_Angeles")
 
@@ -62,22 +66,30 @@ def due_check(actual_end: datetime, now: datetime) -> int | None:
 
 def is_window_start(actual_end: datetime, start: datetime) -> bool:
     """Whether `start` can open the lecture's scoring window: the due time of one of its checks before the waiting
-    limit. Validators accept no other start, so a window can't be moved."""
+    limit. Validators accept no other start."""
     offset = require_aware(start) - first_check_at(actual_end)
     return timedelta(0) <= offset < WAIT_LIMIT and offset % FETCH_INTERVAL == timedelta(0)
 
 
-def window_closes_at(window_start: datetime) -> datetime:
-    """End of the scoring window, exclusive: 72 hours after it opens."""
-    return require_aware(window_start) + WINDOW_LENGTH
+def is_pause(paused: timedelta) -> bool:
+    """Whether `paused` can be the time a lecture's window stood still while its reward was on hold: whole readings
+    of 30 minutes, from none to the limit. Validators accept no other pause."""
+    return timedelta(0) <= paused <= PAUSE_LIMIT and paused % FETCH_INTERVAL == timedelta(0)
 
 
-def in_scoring_window(window_start: datetime | None, at: datetime) -> bool:
-    """Half-open interval [start, start + 72h). A lecture YouTube hasn't answered for yet has no window."""
+def window_closes_at(window_start: datetime, paused: timedelta = timedelta(0)) -> datetime:
+    """End of the scoring window, exclusive: 72 hours after it opens, and later by the time it stood still while
+    the lecture's reward was on hold."""
+    return require_aware(window_start) + WINDOW_LENGTH + paused
+
+
+def in_scoring_window(window_start: datetime | None, at: datetime, paused: timedelta = timedelta(0)) -> bool:
+    """Half-open interval [start, start + 72h + paused). A lecture YouTube hasn't answered for yet has no window.
+    The time on hold itself is not taken out here: for that time the dataset lists the lecture as disqualified."""
     if window_start is None:
         require_aware(at)
         return False
-    return require_aware(window_start) <= require_aware(at) < window_closes_at(window_start)
+    return require_aware(window_start) <= require_aware(at) < window_closes_at(window_start, paused)
 
 
 def is_fresh(fetched_at: datetime, at: datetime) -> bool:

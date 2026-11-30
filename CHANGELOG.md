@@ -2,6 +2,13 @@
 
 Every change to scoring, timing, or the dataset is listed here before it takes effect.
 
+## 0.5.0, DATE-TO-SET
+
+- A hold stops a lecture's window instead of moving it. While Telureo has a lecture's reward on hold, the lecture doesn't count and its 72 hours stand still. When the hold is lifted they go on, so the lecture counts for its whole 72 hours however long the hold took. Before, a lifted hold moved the window's start to a later check, which gave the time back only while a check of the 7 days was left.
+- The dataset policy is `edu-v3`. A lecture's row names the time its window stood still as `paused_minutes`: whole 30-minute steps, 30 days at most. A window's start no longer moves. `edu-v2` and `edu-v1` are still read.
+- Validators refuse a dataset whose pause is no whole number of 30-minute steps, or is over 30 days.
+- **Update before the switch.** Telureo serves `edu-v3` only once the validators run this version. A validator on an earlier version refuses an `edu-v3` dataset and burns its rounds until it updates.
+
 ## November 30, 2026, no new version
 
 The code is unchanged, and validators need no update. Three things change in what Telureo's dataset can say:

@@ -4,18 +4,21 @@ The backend builds it; the validator CLI parses it with `parse_dataset` and scor
 it with `edu_subnet.scoring`.
 
 Policies:
+- `edu-v3`: as `edu-v2`, and a window that stood still while the lecture's reward was on hold is longer by that time
+  (`paused_minutes`, whole readings of 30 minutes, 30 days at most).
 - `edu-v2`: each lecture's 72-hour window opens at the check YouTube first answered (`eligibility_start_at`, null
-  until then), at least 48 hours after the lecture ends (`edu_subnet.timing`).
-- `edu-v1`: the earlier rule, a window fixed from 48 to 120 hours after the end. Still read, so a validator that
-  updates first keeps working until the platform serves `edu-v2`.
+  until then), at least 48 hours after the lecture ends (`edu_subnet.timing`). Still read, so a validator that
+  updates first keeps working until the platform serves `edu-v3`.
+- `edu-v1`: the first rule, a window fixed from 48 to 120 hours after the end. Still read.
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from . import timing
 from .scoring import LectureRecord
 
-SCORING_POLICY = "edu-v2"
-EARLIER_POLICY = "edu-v1"
+SCORING_POLICY = "edu-v3"
+EARLIER_POLICIES = ("edu-v2", "edu-v1")
+FIXED_WINDOW_POLICY = "edu-v1"
 
 
 def miner_ref(hotkey: str, registration_block: int) -> str:
@@ -32,9 +35,9 @@ def _time(value: str | None) -> datetime | None:
 
 
 def _window_start(policy: str, row: dict, actual_end: datetime) -> datetime | None:
-    """When the lecture's window opened. Under `edu-v2` it must be the due time of one of its checks, or the whole
-    dataset is refused: a window can't be moved."""
-    if policy == EARLIER_POLICY:
+    """When the lecture's window opened. Since `edu-v2` it must be the due time of one of its checks, or the whole
+    dataset is refused."""
+    if policy == FIXED_WINDOW_POLICY:
         return timing.first_check_at(actual_end)
     start = _time(row.get("eligibility_start_at"))
     if start is not None and not timing.is_window_start(actual_end, start):
@@ -42,10 +45,21 @@ def _window_start(policy: str, row: dict, actual_end: datetime) -> datetime | No
     return start
 
 
+def _paused(policy: str, row: dict) -> timedelta:
+    """How long the lecture's window stood still while its reward was on hold (`edu-v3`). It must be whole readings
+    of 30 minutes, up to the limit, or the whole dataset is refused. The earlier policies know no pause."""
+    if policy != SCORING_POLICY:
+        return timedelta(0)
+    minutes = row.get("paused_minutes", 0)
+    if isinstance(minutes, bool) or not isinstance(minutes, int) or not timing.is_pause(timedelta(minutes=minutes)):
+        raise ValueError(f"lecture {row['lecture_id']}: a window can't stand still for {minutes!r} minutes")
+    return timedelta(minutes=minutes)
+
+
 def parse_dataset(payload: dict) -> tuple[datetime, list[LectureRecord]]:
     """Return the dataset's read time and its lecture records."""
     policy = payload.get("scoring_policy")
-    if policy not in (SCORING_POLICY, EARLIER_POLICY):
+    if policy != SCORING_POLICY and policy not in EARLIER_POLICIES:
         raise ValueError(f"unsupported scoring policy {policy!r}")
     lectures = payload["lectures"]
     if payload.get("row_count") != len(lectures):
@@ -61,5 +75,6 @@ def parse_dataset(payload: dict) -> tuple[datetime, list[LectureRecord]]:
                                      fetched_at=_time(row["fetched_at"]),
                                      completed=row["completed"],
                                      disqualified=row["disqualified"],
-                                     window_start_at=_window_start(policy, row, actual_end)))
+                                     window_start_at=_window_start(policy, row, actual_end),
+                                     paused=_paused(policy, row)))
     return datetime.fromisoformat(payload["read_at"]), records

@@ -55,6 +55,25 @@ def test_every_lecture_gets_the_same_72_hours_however_late_youtube_answers():
         assert timing.WINDOW_LENGTH == timing.SLOT_COUNT * timing.FETCH_INTERVAL  # 144 readings of 30 minutes
 
 
+def test_a_window_that_stood_still_on_hold_is_longer_by_that_time():
+    opened = timing.check_due_at(END, 4)
+    paused = timedelta(days=12)  # the reward was on hold for 12 days, far past the last check of the 7 days
+    closes = timing.window_closes_at(opened, paused)
+    assert closes == opened + timedelta(hours=72) + paused
+    assert timing.in_scoring_window(opened, closes - TICK, paused)
+    assert not timing.in_scoring_window(opened, closes, paused)
+    assert not timing.in_scoring_window(opened, opened + timedelta(hours=72))  # without the pause it closed here
+    assert timing.is_window_start(END, opened)  # the start itself never moves
+
+
+def test_a_pause_is_whole_readings_up_to_30_days():
+    for paused in (timedelta(0), timedelta(minutes=30), timedelta(hours=7, minutes=30), timedelta(days=30)):
+        assert timing.is_pause(paused)
+    for paused in (timedelta(minutes=-30), timedelta(minutes=29), timedelta(minutes=45), timedelta(days=30, minutes=30)):
+        assert not timing.is_pause(paused)
+    assert timing.PAUSE_LIMIT == timedelta(days=30)
+
+
 def test_no_window_before_youtube_answers():
     assert not timing.in_scoring_window(None, END + timedelta(hours=60))
 
