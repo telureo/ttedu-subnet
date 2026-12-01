@@ -2,6 +2,12 @@
 
 Every change to scoring, timing, or the dataset is listed here before it takes effect.
 
+## 0.7.1, December 1, 2026
+
+- A validator tries again before it gives up on a round. When it can't get Telureo's dataset, or the dataset is refused, it asks again with a freshly signed request, up to 3 tries a round, 10 and 30 seconds apart. Before, one failed request burned the round.
+- When all 3 tries fail, it keeps the weights of its last good round, unchanged, for up to 2 hours. Each miner registration keeps its weight under its UID of now. What a registration that has left the subnet had goes to the subnet owner's UID, never to whoever holds its UID now. After 2 hours without a valid dataset, it burns as before until one arrives.
+- Scoring, timing, and the dataset are unchanged. **Update when you can.**
+
 ## 0.7.0, December 1, 2026
 
 - A lecture's minutes can count more or less than they are. Each lecture has a minute weight, in whole percent, and when a validator shares its weight among the miners, the lecture's live watch-minutes count at that weight. A lecture watched live for 600 minutes counts as 450 at 75%, as 900 at 150%, and not at all at 0%. So far every lecture counted at 100%.

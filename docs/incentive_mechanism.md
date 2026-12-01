@@ -82,12 +82,9 @@ This is `score` in [`scoring.py`](../src/edu_subnet/scoring.py), which keeps eac
 
 The rate is `BURN_RATE` in [`scoring.py`](../src/edu_subnet/scoring.py). A change to it is listed in the [changelog](../CHANGELOG.md) before it takes effect.
 
-A validator burns everything when there is nothing to reward:
+A validator burns everything when there is nothing to reward: no lecture counts now, or every lecture that counts has a minute weight of 0%.
 
-- no lecture counts now, or every lecture that counts has a minute weight of 0%, or
-- it can't get a valid dataset from Telureo.
-
-A validator never invents scores. An unreachable or invalid dataset means a burn round, and the next round tries again.
+When it can't get a valid dataset from Telureo, a validator tries again with a freshly signed request, up to 3 tries a round. If all 3 fail, it keeps the weights of its last good round, unchanged, for up to 2 hours. Each miner registration keeps its weight under its UID of now, and what a registration that has left the subnet had goes to the subnet owner's UID. After 2 hours without a valid dataset, it burns everything until one arrives. A validator never invents scores.
 
 ## A worked example
 
@@ -111,7 +108,7 @@ Back at the start, say lecture B had a minute weight of 50%. Agency 1's weighted
 
 ## What a validator refuses
 
-A validator burns the round, instead of scoring, when any of these is true of the dataset:
+A validator refuses the dataset, and tries again as [Burn](#burn) says, when any of these is true of it:
 
 - It names a scoring policy this code doesn't know.
 - Its row count doesn't match its lectures.
@@ -121,7 +118,7 @@ A validator burns the round, instead of scoring, when any of these is true of th
 - Under `edu-v4`, a lecture's minute weight is missing, isn't a whole number, or is outside 0 to 800.
 - It was read more than 5 minutes away from the validator's own clock.
 
-A validator takes each dataset as it is, and keeps nothing from an earlier one.
+A validator takes each dataset as it is, and keeps nothing from an earlier one. Only its last good weights can stand in for a round, as [Burn](#burn) says.
 
 These checks are in [`dataset.py`](../src/edu_subnet/dataset.py) and [`validator.py`](../src/edu_subnet/validator.py).
 
