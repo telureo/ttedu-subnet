@@ -36,16 +36,22 @@ def test_weights_follow_live_minutes():
     assert plan.weights == pytest.approx({1: 2 / 3, 2: 1 / 3})
 
 
-def test_the_subnets_burn_rate_is_70_percent():
-    assert scoring.BURN_RATE == pytest.approx(0.7)
+def test_the_subnets_burn_rate_is_0_for_now():
+    assert scoring.BURN_RATE == 0
 
 
-def test_by_default_70_percent_is_burned_and_the_miners_share_30():
+def test_by_default_nothing_is_burned_and_the_miners_share_everything():
     rows = (row("1", "hotA@100", 6000), row("2", "hotA@100", 3000), row("3", "hotB@200", 4500))
     plan = plan_weights(dataset(*rows), NEURONS, "owner", NOW)
     assert not plan.burn
-    assert plan.weights == pytest.approx({0: 0.7, 1: 0.2, 2: 0.1})
+    assert plan.weights == pytest.approx({1: 2 / 3, 2: 1 / 3})
     assert sum(plan.weights.values()) == pytest.approx(1.0)
+
+
+def test_a_rate_of_70_percent_burns_70_and_the_miners_share_30():
+    rows = (row("1", "hotA@100", 6000), row("2", "hotA@100", 3000), row("3", "hotB@200", 4500))
+    plan = plan_weights(dataset(*rows), NEURONS, "owner", NOW, burn_rate=0.7)
+    assert plan.weights == pytest.approx({0: 0.7, 1: 0.2, 2: 0.1})
 
 
 def test_a_lecture_youtube_answered_late_still_counts_after_120_hours():
@@ -179,7 +185,7 @@ def test_an_unreachable_platform_means_a_burn_round():
 
     run(fetch, lambda: (NEURONS, "owner"), submitted.append, interval_seconds=0, report=reports.append,
         rounds=2, sleep=lambda seconds: None, now=lambda: NOW)
-    assert submitted == [{0: 1.0}, pytest.approx({0: 0.7, 1: 0.3})]
+    assert submitted == [{0: 1.0}, pytest.approx({1: 1.0})]  # a burn round, then the miner's whole share
     assert "Could not get the dataset" in reports[0] and "Burning" in reports[1]
 
 
@@ -216,7 +222,7 @@ def test_an_unreachable_chain_does_not_stop_the_validator():
 def test_a_round_says_what_it_burned():
     said, sent = [], []
     run(lambda: dataset(row("1", "hotA@100", 6000), row("2", "hotB@200", 3000)), lambda: (NEURONS, "owner"), sent.append,
-        interval_seconds=0, report=said.append, rounds=1, sleep=lambda _: None, now=lambda: NOW)
+        interval_seconds=0, report=said.append, rounds=1, sleep=lambda _: None, now=lambda: NOW, burn_rate=0.7)
     assert sent[0] == pytest.approx({0: 0.7, 1: 0.2, 2: 0.1})
     assert said == ["Scored 2 lectures, with 30% of the weight for 2 miners and 70% burned."]
 
@@ -233,3 +239,10 @@ def test_a_round_with_nothing_burned_reads_as_before():
     run(lambda: dataset(row("1", "hotA@100", 6000)), lambda: (NEURONS, "owner"), sent.append,
         interval_seconds=0, report=said.append, rounds=1, sleep=lambda _: None, now=lambda: NOW, burn_rate=0)
     assert sent == [{1: 1.0}] and said == ["Scored 1 lectures, with weights for 1 miners."]
+
+
+def test_by_default_a_round_burns_nothing():
+    said, sent = [], []
+    run(lambda: dataset(row("1", "hotA@100", 6000), row("2", "hotB@200", 3000)), lambda: (NEURONS, "owner"), sent.append,
+        interval_seconds=0, report=said.append, rounds=1, sleep=lambda _: None, now=lambda: NOW)
+    assert sent[0] == pytest.approx({1: 2 / 3, 2: 1 / 3}) and said == ["Scored 2 lectures, with weights for 2 miners."]

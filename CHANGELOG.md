@@ -2,6 +2,13 @@
 
 Every change to scoring, timing, or the dataset is listed here before it takes effect.
 
+## 0.6.0, December 1, 2026
+
+- The burn rate is 0%. The miner emission is open 100%: a validator shares all of its weight among the miners by their scores. Before, it burned 70% and shared 30%.
+- The rate is still `BURN_RATE` in `scoring.py`, and a change to it is listed here first. `ttedu validator run --burn-rate` shows it, but validators agree only at the same rate.
+- With nothing to reward, a validator still burns everything.
+- **Update now.** A validator on an earlier version keeps burning 70% until it updates.
+
 ## 0.5.0, November 30, 2026
 
 - A hold stops a lecture's window instead of moving it. While Telureo has a lecture's reward on hold, the lecture doesn't count and its 72 hours stand still. When the hold is lifted they go on, so the lecture counts for its whole 72 hours however long the hold took. Before, a lifted hold moved the window's start to a later check, which gave the time back only while a check of the 7 days was left.
