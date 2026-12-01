@@ -65,7 +65,7 @@ Minutes are whole numbers and shares are exact fractions, so every validator com
 
 ## Burn
 
-**The burn rate is 70%.** TTedu is in its test phase, with few agencies so far. During it, a validator puts 70% of its weight on the subnet owner's UID, where it is burned, and shares the other 30% among the miners.
+**The burn rate is 0% for now.** The miner emission is open 100%: a validator shares all of its weight among the miners by their scores, and nothing goes to the subnet owner's UID while there is something to reward. From November 27 to December 1, 2026 the rate was 70%.
 
 The rate is `BURN_RATE` in [`scoring.py`](../src/edu_subnet/scoring.py). A change to it is listed in the [changelog](../CHANGELOG.md) before it takes effect.
 
@@ -88,11 +88,11 @@ Three lectures are inside their windows, with fresh numbers.
 
 Agency 1 scores 900 and Agency 2 scores 100. The total is 1,000, so Agency 1's share is 9/10 and Agency 2's is 1/10.
 
-With the burn rate at 70%, the miners share 30% of the weight. Agency 1's weight is 27/100, Agency 2's is 3/100, and 70/100 goes to the subnet owner's UID.
+With the burn rate at 0%, the miners share all of the weight. Agency 1's weight is 9/10 and Agency 2's is 1/10. At a rate of 70%, they would share 30%: 27/100 and 3/100, with 70/100 to the subnet owner's UID.
 
 An hour later YouTube lowers lecture A to 400. Agency 1 now scores 700 of 800, so its share is 7/8 and Agency 2's is 1/8.
 
-When lecture C's 72 hours end, it stops counting. Agency 1 then holds the whole 30%, until another agency's lecture starts counting.
+When lecture C's 72 hours end, it stops counting. Agency 1 then holds all of the weight, until another agency's lecture starts counting.
 
 ## What a validator refuses
 
