@@ -3,7 +3,10 @@
 Every validator runs this same code on the same platform data, so validators agree
 (spec §10.1, §11.1). The platform supplies numbers, never scores or weights.
 """
+import json
 import logging
+import os
+import pathlib
 import random
 import time
 from collections.abc import Callable
@@ -18,7 +21,9 @@ log = logging.getLogger(__name__)
 MAX_READ_SKEW_SECONDS = 300
 FETCH_TRIES = 3                   # tries a round to get a valid dataset, each with a freshly signed request
 RETRY_PAUSES_SECONDS = (10, 30)   # before the second and the third try
-KEEP_LAST_GOOD = timedelta(hours=2)  # how long the last good weights stand in when no try gives a valid dataset
+# How long the last good weights stand in when no try gives a valid dataset: a lecture's scoring window. Every lecture
+# behind them could still be counting that long, and none can after it.
+KEEP_LAST_GOOD = timedelta(hours=72)
 
 
 @dataclass(frozen=True)
@@ -136,22 +141,57 @@ class SpotChecker:
         return None
 
 
+def save_kept(path: pathlib.Path, at: datetime, plan: WeightPlan) -> None:
+    """The last good plan on disk, so a restart during an outage still keeps it. Written whole or not at all."""
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    partial = path.with_name(path.name + ".partial")
+    partial.write_text(json.dumps({"at": at.isoformat(), "by_miner": plan.by_miner, "miner_scores": plan.miner_scores,
+                                   "lectures": plan.lectures}))
+    os.replace(partial, path)
+
+
+def load_kept(path: pathlib.Path) -> tuple[datetime, WeightPlan] | None:
+    """The plan `save_kept` wrote, and when. None when there is none, or it can't be read or doesn't add up."""
+    try:
+        data = json.loads(path.read_text())
+        at = datetime.fromisoformat(data["at"])
+        by_miner = {str(miner): float(weight) for miner, weight in data["by_miner"].items()}
+        scores = {str(miner): int(score) for miner, score in data["miner_scores"].items()}
+        lectures = int(data["lectures"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    if at.tzinfo is None or any(not 0 <= weight <= 1 for weight in by_miner.values()) or sum(by_miner.values()) > 1 + 1e-9:
+        return None
+    return at, WeightPlan(not by_miner, {}, scores, lectures, "kept", by_miner)
+
+
+def _when(at: datetime) -> str:
+    """A round's time in the log: "Dec 1 20:46 UTC"."""
+    at = at.astimezone(timezone.utc)
+    return f"{at:%b} {at.day} {at:%H:%M} UTC"
+
+
 def run(fetch: Callable[[], dict], snapshot: Callable[[], tuple[list[Neuron], str]],
         submit: Callable[[dict[int, float]], None], *, interval_seconds: float,
         checker: SpotChecker | None = None, report: Callable[[str], None] = log.info,
         rounds: int | None = None, sleep: Callable[[float], None] = time.sleep,
         now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
-        burn_rate: Fraction | float = scoring.BURN_RATE) -> None:
+        burn_rate: Fraction | float = scoring.BURN_RATE, keep_file: pathlib.Path | None = None) -> None:
     """Download, score, submit, spot-check; repeat. `rounds=None` runs forever.
 
     A try that gets no valid dataset is tried again with a freshly signed request, up to `FETCH_TRIES` a round. When
     every try fails, the weights of the last good round stand, unchanged, for up to `KEEP_LAST_GOOD`. After that the
-    round burns: a validator never invents scores. A round the chain refuses or cannot be reached for (weights set
+    round burns: a validator never invents scores. With `keep_file`, the last good weights are saved after each good
+    round and read back at the start, so a restart keeps them. A round the chain refuses or cannot be reached for (weights set
     too soon after a restart, a dropped connection) is reported, and the next round tries again: a validator never
     stops over one round.
     """
     done = 0
-    last_good: tuple[datetime, WeightPlan] | None = None  # the last plan scored from a valid dataset, and when
+    # The last plan scored from a valid dataset, and when: from the file a restart left, then from each good round.
+    last_good: tuple[datetime, WeightPlan] | None = load_kept(keep_file) if keep_file is not None else None
+    if last_good is not None and now() - last_good[0] <= KEEP_LAST_GOOD:
+        report(f"The weights of the round at {_when(last_good[0])} are kept: they stand in for a round without a valid "
+               f"dataset until {_when(last_good[0] + KEEP_LAST_GOOD)}.")
     while rounds is None or done < rounds:
         payload = None
         try:
@@ -172,12 +212,16 @@ def run(fetch: Callable[[], dict], snapshot: Callable[[], tuple[list[Neuron], st
                 if last_good is not None and now() - last_good[0] <= KEEP_LAST_GOOD:
                     at, good = last_good
                     plan = keep(good, neurons, owner_hotkey)
-                    report(f"No valid dataset after {FETCH_TRIES} tries: keeping the weights of the round at "
-                           f"{at.astimezone(timezone.utc):%H:%M} UTC.")
+                    report(f"No valid dataset after {FETCH_TRIES} tries: keeping the weights of the round at {_when(at)}.")
                 else:
                     report(f"Burning this round: {plan.reason}.")
             else:
                 last_good = (now(), plan)
+                if keep_file is not None:
+                    try:
+                        save_kept(keep_file, *last_good)
+                    except OSError as err:
+                        report(f"Could not save the weights to keep: {err}")
                 if plan.burn:
                     report(f"Burning this round: {plan.reason}.")
                 elif float(burn_rate) > 0:

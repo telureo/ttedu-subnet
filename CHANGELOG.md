@@ -2,6 +2,12 @@
 
 Every change to scoring, timing, or the dataset is listed here before it takes effect.
 
+## 0.7.2, December 1, 2026
+
+- The last good weights stand in for up to 72 hours, a lecture's scoring window, instead of 2 hours. Every lecture behind them could still be counting that long, and none can after it, so a validator burns only then.
+- They survive a restart. After each good round, a validator saves them in `~/.edu/kept-weights-<network>-<netuid>-<hotkey>.json`, and reads them back when it starts. A dry run saves none.
+- Scoring, timing, and the dataset are unchanged. **Update when you can.**
+
 ## 0.7.1, December 1, 2026
 
 - A validator tries again before it gives up on a round. When it can't get Telureo's dataset, or the dataset is refused, it asks again with a freshly signed request, up to 3 tries a round, 10 and 30 seconds apart. Before, one failed request burned the round.
