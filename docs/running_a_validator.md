@@ -112,7 +112,7 @@ Options of `ttedu validator run`:
 
 ## What a round does
 
-1. **Download.** It asks Telureo for the dataset, with a request signed by your hotkey. A try that fails is repeated, freshly signed, up to 3 tries. If all 3 fail, the round keeps the weights of the last good round, for up to 2 hours.
+1. **Download.** It asks Telureo for the dataset, with a request signed by your hotkey. A try that fails is repeated, freshly signed, up to 3 tries. If all 3 fail, the round keeps the weights of the last good round, for up to 72 hours. They are saved in `~/.edu/kept-weights-<network>-<netuid>-<hotkey>.json` after each good round, so a restart keeps them.
 2. **Score.** It scores the dataset with [the public rules](incentive_mechanism.md) and maps each miner registration to its UID on the metagraph.
 3. **Set weights.** It submits the weights, with commit-reveal when the subnet requires it.
 4. **Spot-check.** It repeats the YouTube query of a few lectures with your own access. A difference that is still there after Telureo's next reading is printed as a `RED FLAG`.
@@ -127,9 +127,10 @@ What the log lines mean:
 | `Burning this round: every miner score is zero.` | No lecture counts now, or every lecture that counts has a minute weight of 0%, so all weight goes to the subnet owner's UID. |
 | `Burning this round: the burn rate is 100%.` | The validator was started with `--burn-rate 1`. |
 | `Try 1 of 3 failed: could not get the dataset: ...` | Telureo couldn't be reached, or refused the request. The validator tries again in 10 seconds, then in 30, each time freshly signed. |
-| `No valid dataset after 3 tries: keeping the weights of the round at 20:46 UTC.` | The round sets the weights of the last good round again, unchanged. It does so for up to 2 hours. |
-| `Burning this round: no valid dataset from the platform.` | 3 tries failed, and there was no good round in the last 2 hours to keep. The next round tries again. |
-| `Burning this round: invalid dataset: ...` | 3 tries in a row, the dataset broke one of [the rules a validator checks](incentive_mechanism.md#what-a-validator-refuses), with no good round in the last 2 hours to keep. With `unsupported scoring policy`, Telureo serves a newer dataset policy than your version reads: [update](#updating). |
+| `No valid dataset after 3 tries: keeping the weights of the round at Dec 1 20:46 UTC.` | The round sets the weights of the last good round again, unchanged. It does so for up to 72 hours. |
+| `The weights of the round at Dec 1 20:46 UTC are kept: ...` | Printed at the start when a saved round is less than 72 hours old. It stands in until the time the line names. |
+| `Burning this round: no valid dataset from the platform.` | 3 tries failed, and there was no good round in the last 72 hours to keep. The next round tries again. |
+| `Burning this round: invalid dataset: ...` | 3 tries in a row, the dataset broke one of [the rules a validator checks](incentive_mechanism.md#what-a-validator-refuses), with no good round in the last 72 hours to keep. With `unsupported scoring policy`, Telureo serves a newer dataset policy than your version reads: [update](#updating). |
 | `Could not set weights this round: ...` | The chain refused or couldn't be reached, for example weights set too soon after a restart. The next round tries again. |
 | `Spot-checks are off.` | YouTube isn't connected. See step 3. |
 | `Spot-check failed this round: ...` | The check against YouTube didn't work, often because the Google sign-in ended. Scoring and weights go on. Sign in again as in step 3. |

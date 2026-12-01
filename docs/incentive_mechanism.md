@@ -84,7 +84,7 @@ The rate is `BURN_RATE` in [`scoring.py`](../src/edu_subnet/scoring.py). A chang
 
 A validator burns everything when there is nothing to reward: no lecture counts now, or every lecture that counts has a minute weight of 0%.
 
-When it can't get a valid dataset from Telureo, a validator tries again with a freshly signed request, up to 3 tries a round. If all 3 fail, it keeps the weights of its last good round, unchanged, for up to 2 hours. Each miner registration keeps its weight under its UID of now, and what a registration that has left the subnet had goes to the subnet owner's UID. After 2 hours without a valid dataset, it burns everything until one arrives. A validator never invents scores.
+When it can't get a valid dataset from Telureo, a validator tries again with a freshly signed request, up to 3 tries a round. If all 3 fail, it keeps the weights of its last good round, unchanged, for up to 72 hours, the length of a lecture's scoring window: every lecture behind them could still be counting that long, and none can after it. Each miner registration keeps its weight under its UID of now, and what a registration that has left the subnet had goes to the subnet owner's UID. The weights are saved after each good round, so a restart keeps them. After 72 hours without a valid dataset, it burns everything until one arrives. A validator never invents scores.
 
 ## A worked example
 

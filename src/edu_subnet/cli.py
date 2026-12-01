@@ -566,9 +566,12 @@ def validator_run(netuid: Netuid = NETUID, network: Network = "finney", api: Api
         else:
             chain.set_weights(wallet, weights)
 
+    # The last good weights, kept for rounds without a valid dataset, survive a restart in this file. A dry run sets no
+    # weights, so it keeps none.
+    keep_file = None if dry_run else pathlib.Path.home() / ".edu" / f"kept-weights-{network}-{netuid}-{hotkey.ss58_address}.json"
     typer.echo(f"Burn rate: {burn_rate:.0%} of the weight is burned, and {1 - burn_rate:.0%} goes to the miners.")
     run(lambda: platform.eligible(hotkey), chain.snapshot, submit, interval_seconds=interval,
-        checker=checker, report=typer.echo, rounds=rounds, burn_rate=burn_rate)
+        checker=checker, report=typer.echo, rounds=rounds, burn_rate=burn_rate, keep_file=keep_file)
 
 
 @validator.command("fetch")

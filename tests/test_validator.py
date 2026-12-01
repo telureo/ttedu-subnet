@@ -238,7 +238,7 @@ def test_after_three_failed_tries_the_last_good_weights_stand_unchanged():
     run(fetch, lambda: (NEURONS, "owner"), submitted.append, interval_seconds=1800, report=reports.append,
         rounds=2, sleep=lambda _: None, now=lambda: NOW)
     assert submitted[0] == pytest.approx({1: 2 / 3, 2: 1 / 3}) and submitted[1] == submitted[0]
-    assert reports[-1] == "No valid dataset after 3 tries: keeping the weights of the round at 12:00 UTC."
+    assert reports[-1] == "No valid dataset after 3 tries: keeping the weights of the round at Oct 16 12:00 UTC."
 
 
 def test_kept_weights_follow_each_registration_and_never_go_to_a_new_holder_of_its_uid():
@@ -253,19 +253,47 @@ def test_kept_weights_follow_each_registration_and_never_go_to_a_new_holder_of_i
     assert submitted[1] == pytest.approx({0: 0.8, 1: 0.2})
 
 
-def test_the_last_good_weights_stand_for_two_hours_at_most():
+def test_the_last_good_weights_stand_for_72_hours_at_most():
     submitted, reports, clock = [], [], [NOW]
 
     def sleep(seconds):
         clock[0] += timedelta(seconds=seconds)
 
     fetch = fetcher(dataset(row("1", "hotA@100", 60)), *[RuntimeError("timeout")] * 6)
-    # Rounds 1 h 59 min apart: the second round's last try is 1 h 59 min 40 s after the good one, the third's 3 h 59 min.
-    run(fetch, lambda: (NEURONS, "owner"), submitted.append, interval_seconds=7140, report=reports.append,
+    # Rounds 71 h 59 min apart: the second round's last try is 71 h 59 min 40 s after the good one, the third's later.
+    run(fetch, lambda: (NEURONS, "owner"), submitted.append, interval_seconds=71 * 3600 + 59 * 60, report=reports.append,
         rounds=3, sleep=sleep, now=lambda: clock[0])
     assert submitted == [pytest.approx({1: 1.0}), pytest.approx({1: 1.0}), {0: 1.0}]
-    assert reports[4] == "No valid dataset after 3 tries: keeping the weights of the round at 12:00 UTC."
+    assert reports[4] == "No valid dataset after 3 tries: keeping the weights of the round at Oct 16 12:00 UTC."
     assert reports[-1] == "Burning this round: no valid dataset from the platform."
+
+
+def test_kept_weights_survive_a_restart(tmp_path):
+    keep_file, submitted, reports = tmp_path / "kept.json", [], []
+    good = dataset(row("1", "hotA@100", 6000), row("2", "hotB@200", 3000))
+    run(fetcher(good), lambda: (NEURONS, "owner"), submitted.append, interval_seconds=0, report=reports.append,
+        rounds=1, sleep=lambda _: None, now=lambda: NOW, keep_file=keep_file)
+    assert keep_file.exists() and not keep_file.with_name("kept.json.partial").exists()
+    # The validator restarts a day later, and the site can't be reached.
+    later = NOW + timedelta(days=1)
+    run(fetcher(*[RuntimeError("timeout")] * 3), lambda: (NEURONS, "owner"), submitted.append, interval_seconds=0,
+        report=reports.append, rounds=1, sleep=lambda _: None, now=lambda: later, keep_file=keep_file)
+    assert submitted[1] == pytest.approx(submitted[0]) and submitted[0] == pytest.approx({1: 2 / 3, 2: 1 / 3})
+    assert reports[1] == ("The weights of the round at Oct 16 12:00 UTC are kept: they stand in for a round without a "
+                          "valid dataset until Oct 19 12:00 UTC.")
+    assert reports[-1] == "No valid dataset after 3 tries: keeping the weights of the round at Oct 16 12:00 UTC."
+
+
+@pytest.mark.parametrize("content", ["not json", '{"at": "2026-10-16T12:00:00+00:00"}',
+                                     '{"at": "2026-10-16T12:00:00", "by_miner": {}, "miner_scores": {}, "lectures": 0}',
+                                     '{"at": "2026-10-16T12:00:00+00:00", "by_miner": {"hotA@100": 0.8, "hotB@200": 0.7}, '
+                                     '"miner_scores": {}, "lectures": 2}'])
+def test_a_kept_file_that_cannot_be_read_or_does_not_add_up_is_ignored(tmp_path, content):
+    keep_file, submitted = tmp_path / "kept.json", []
+    keep_file.write_text(content)
+    run(fetcher(*[RuntimeError("timeout")] * 3), lambda: (NEURONS, "owner"), submitted.append, interval_seconds=0,
+        report=lambda _: None, rounds=1, sleep=lambda _: None, now=lambda: NOW, keep_file=keep_file)
+    assert submitted == [{0: 1.0}]
 
 
 def test_a_refused_round_does_not_stop_the_validator():
