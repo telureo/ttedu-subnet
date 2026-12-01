@@ -16,7 +16,7 @@ def row(lecture_id, miner, minutes, fetched_minutes_ago=10, **extra):
     return {"lecture_id": lecture_id, "tutor_id": f"t-{lecture_id}", "miner": miner, "live_minutes": minutes,
             "actual_end_at": END.isoformat(), "completed": True, "disqualified": False,
             "eligibility_start_at": (END + timedelta(hours=48)).isoformat(),
-            "fetched_at": (NOW - timedelta(minutes=fetched_minutes_ago)).isoformat(), **extra}
+            "fetched_at": (NOW - timedelta(minutes=fetched_minutes_ago)).isoformat(), "minute_weight": 100, **extra}
 
 
 def dataset(*rows, read_at=NOW, policy=SCORING_POLICY):
@@ -34,6 +34,30 @@ def test_weights_follow_live_minutes():
                         NEURONS, "owner", NOW, burn_rate=0)
     assert not plan.burn
     assert plan.weights == pytest.approx({1: 2 / 3, 2: 1 / 3})
+
+
+def test_shares_follow_the_minute_weights_and_scores_keep_the_minutes():
+    # Two agencies with 1,000 live watch-minutes each, one of them at 80%: it shares by 800 against 1,000.
+    payload = dataset(row("1", "hotA@100", 1000, minute_weight=80), row("2", "hotB@200", 1000))
+    plan = plan_weights(payload, NEURONS, "owner", NOW, burn_rate=0)
+    assert plan.weights == pytest.approx({1: 4 / 9, 2: 5 / 9})
+    assert plan.miner_scores == {"hotA@100": 1000, "hotB@200": 1000}  # the minutes watched, as before
+
+
+def test_a_campaign_above_100_percent_counts_more():
+    payload = dataset(row("1", "hotA@100", 1000, minute_weight=150), row("2", "hotB@200", 500))
+    assert shares(payload) == pytest.approx({1: 0.75, 2: 0.25})
+
+
+def test_a_weight_of_0_counts_nothing_and_alone_burns():
+    assert shares(dataset(row("1", "hotA@100", 1000, minute_weight=0), row("2", "hotB@200", 10))) == pytest.approx({2: 1.0})
+    plan = plan_weights(dataset(row("1", "hotA@100", 1000, minute_weight=0)), NEURONS, "owner", NOW)
+    assert plan.burn and plan.weights == {0: 1.0}
+
+
+def test_earlier_policies_count_every_lecture_at_100_percent():
+    payload = dataset(row("1", "hotA@100", 1000, minute_weight=10), row("2", "hotB@200", 1000), policy="edu-v3")
+    assert shares(payload) == pytest.approx({1: 0.5, 2: 0.5})
 
 
 def test_the_subnets_burn_rate_is_0_for_now():

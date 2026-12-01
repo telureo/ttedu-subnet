@@ -144,3 +144,13 @@ def test_a_tutor_is_awaiting_while_youtube_is_checked_and_not_after_7_days():
 def test_index_rounds_half_up_for_display_only():
     assert format_index(Fraction(1001, 20)) == "50.1"  # 50.05
     assert format_index(Fraction(200, 3)) == "66.7"
+
+
+def test_minute_weights_change_the_rewards_and_never_the_ranking():
+    records = [lecture("A-1", "tutor-1", "A", 1000, minute_weight=80), lecture("B-1", "tutor-2", "B", 1000)]
+    scores = score(records, AT, MINERS)
+    assert scores.miners == {"A": 1000, "B": 1000} and scores.tutors == {"tutor-1": 1000, "tutor-2": 1000}
+    assert scores.rewards == {"A": Fraction(800), "B": Fraction(1000)}
+    assert target_weights(scores.rewards).shares == {"A": Fraction(4, 9), "B": Fraction(5, 9)}
+    ranked = {row.tutor_id: (row.raw_score, row.rank) for row in standings(records, AT, MINERS)}
+    assert ranked == {"tutor-1": (1000, 1), "tutor-2": (1000, 1)}  # the same minutes, the same rank

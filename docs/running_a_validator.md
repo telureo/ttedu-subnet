@@ -124,9 +124,10 @@ What the log lines mean:
 | `Burn rate: 0% of the weight is burned, and 100% goes to the miners.` | Printed once at the start. |
 | `Scored 12 lectures, with weights for 4 miners.` | A normal round. |
 | `Scored 12 lectures, with 30% of the weight for 4 miners and 70% burned.` | A round with a burn rate above 0. |
-| `Burning this round: every miner score is zero.` | No lecture counts now, so all weight goes to the subnet owner's UID. |
+| `Burning this round: every miner score is zero.` | No lecture counts now, or every lecture that counts has a minute weight of 0%, so all weight goes to the subnet owner's UID. |
 | `Burning this round: the burn rate is 100%.` | The validator was started with `--burn-rate 1`. |
 | `Burning this round: no valid dataset from the platform.` | Telureo couldn't be reached, or refused the request. The next round tries again. |
+| `Burning this round: invalid dataset: ...` | The dataset broke one of [the rules a validator checks](incentive_mechanism.md#what-a-validator-refuses). With `unsupported scoring policy`, Telureo serves a newer dataset policy than your version reads: [update](#updating). |
 | `Could not set weights this round: ...` | The chain refused or couldn't be reached, for example weights set too soon after a restart. The next round tries again. |
 | `Spot-checks are off.` | YouTube isn't connected. See step 3. |
 | `Spot-check failed this round: ...` | The check against YouTube didn't work, often because the Google sign-in ended. Scoring and weights go on. Sign in again as in step 3. |

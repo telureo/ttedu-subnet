@@ -1,6 +1,6 @@
 # Platform API used by the subnet
 
-This is the whole contract between the public subnet code and the private platform. The `ttedu` CLI calls only these endpoints. Versions: dataset `edu-v3` (`edu_subnet.dataset.SCORING_POLICY`, which still reads `edu-v2` and `edu-v1`), signed requests `edu-request-v1` (`edu_subnet.protocol.PREFIX`). Times are ISO 8601 in UTC.
+This is the whole contract between the public subnet code and the private platform. The `ttedu` CLI calls only these endpoints. Versions: dataset `edu-v4` (`edu_subnet.dataset.SCORING_POLICY`, which still reads `edu-v3`, `edu-v2` and `edu-v1`), signed requests `edu-request-v1` (`edu_subnet.protocol.PREFIX`). Times are ISO 8601 in UTC.
 
 ## Signed requests
 
@@ -78,13 +78,13 @@ How a lecture's clock runs (`edu_subnet.timing`):
 - A lecture YouTube hasn't answered for by `checking_until` (7 days of checks) never opens a window and leaves the dataset.
 
 ```json
-{"scoring_policy": "edu-v3", "read_at": "…", "network": "…", "netuid": 0, "row_count": 1,
+{"scoring_policy": "edu-v4", "read_at": "…", "network": "…", "netuid": 0, "row_count": 1,
  "lectures": [{
    "lecture_id": "…", "tutor_id": "…", "video_id": "…", "channel_id": "UC…",
    "miner": "5…@1234", "miner_hotkey": "5…", "registration_block": 1234,
    "actual_start_at": "…", "actual_end_at": "…",
    "checking_from": "…", "checking_until": "…", "eligibility_start_at": "… | null", "eligibility_end_at": "… | null",
-   "paused_minutes": 0,
+   "paused_minutes": 0, "minute_weight": 100,
    "completed": true, "disqualified": false,
    "status": "ok | pending | failing",
    "live_minutes": 120, "latest_slot": 3, "scheduled_fetch_at": "…", "fetched_at": "…",
@@ -97,6 +97,8 @@ How a lecture's clock runs (`edu_subnet.timing`):
 `eligibility_start_at`, `eligibility_end_at`, `live_minutes` and `fetched_at` are `null` until YouTube's first answer, and `status` is `pending` until then. `latest_slot` counts checks from `checking_from` (0, 1, 2, …). A validator counts a lecture only inside its window, and refuses the whole dataset if a window opens anywhere but at one of the lecture's checks (`edu_subnet.timing.is_window_start`). `query` is the exact YouTube Analytics request, so a validator can repeat it with its own read-only access.
 
 `disqualified` is `true` for a lecture Telureo excluded by a decision, and also while a lecture's reward is on hold. `paused_minutes` is the time the lecture's window stood still on hold so far: whole 30-minute steps, 30 days at most. A validator adds it to the window's 72 hours, and refuses the whole dataset for a pause that can't be (`edu_subnet.timing.is_pause`). Under `edu-v2` there was no pause: a lifted hold moved `eligibility_start_at` to a later one of the lecture's checks. `miner` names another hotkey and block once Telureo has approved the agency's change of hotkey. So take each dataset as it is, and keep nothing from an earlier one.
+
+`minute_weight` (`edu-v4`) is how much the lecture's live watch-minutes count when a validator shares its weight among the miners, in whole percent from 0 to 800: Telureo's weights for the lecture's agency, its channel and the lecture itself, multiplied. A lecture keeps the weight it had when it was taught, and only a weight for that one lecture can change it later. A validator refuses the whole dataset for a weight that is missing, isn't a whole number, or is outside 0 to 800. Under the earlier policies the field isn't there, and every lecture counts at 100%.
 
 ## Status (signed)
 

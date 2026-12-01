@@ -606,16 +606,18 @@ def validator_score(file: Annotated[pathlib.Path, typer.Option("--file", prompt=
         neurons, _ = SubnetChain(network, netuid).snapshot()
         eligible = {miner_ref(n.hotkey, n.registration_block) for n in neurons}
     scores = scoring.score(records, read_at, eligible)
-    weights = scoring.target_weights(scores.miners)
+    weights = scoring.target_weights(scores.rewards)
     typer.echo(f"Dataset read at {read_at.isoformat()}: {len(records)} lectures")
     if weights.burn:
         typer.echo("Every miner score is zero: everything is burned.")
     else:
         typer.echo(f"Burn rate {float(scoring.BURN_RATE):.0%}: the subnet owner's UID gets {float(scoring.BURN_RATE):.4f}, "
                    f"and the miners share {float(1 - scoring.BURN_RATE):.4f}.")
-    for miner_id, score in sorted(scores.miners.items(), key=lambda item: -item[1]):
+    # Each miner's minutes, the same at their minute weights (what the weight is shared by), and its weight.
+    typer.echo(f"  {'miner':<60} {'minutes':>10} {'weighted':>12}  weight")
+    for miner_id, score in sorted(scores.miners.items(), key=lambda item: (-scores.rewards[item[0]], -item[1])):
         weight = weights.shares.get(miner_id, 0) * (1 - scoring.BURN_RATE)
-        typer.echo(f"  {miner_id:<60} {score:>10}  {float(weight):.4f}")
+        typer.echo(f"  {miner_id:<60} {score:>10} {float(scores.rewards[miner_id]):>12.2f}  {float(weight):.4f}")
 
 
 @validator.command("check")

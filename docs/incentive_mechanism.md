@@ -6,6 +6,7 @@ TTedu rewards tutor agencies for live teaching that people choose to watch. This
 - [A lecture's clock](#a-lectures-clock)
 - [Which lectures count](#which-lectures-count)
 - [From minutes to weight](#from-minutes-to-weight)
+- [Minute weights](#minute-weights)
 - [Burn](#burn)
 - [A worked example](#a-worked-example)
 - [What a validator refuses](#what-a-validator-refuses)
@@ -57,11 +58,23 @@ This is `is_scored` in [`scoring.py`](../src/edu_subnet/scoring.py).
 ## From minutes to weight
 
 - A lecture's score is its latest live watch-minutes.
-- A miner's score is the sum of the scores of its lectures that count now.
-- A miner's share is its score divided by the total of all miners' scores.
+- A miner's score is the sum of the scores of its lectures that count now. Rankings show this.
+- A miner's weighted minutes are the same sum, with each lecture's minutes at its [minute weight](#minute-weights). While every weight is 100%, they are the miner's score.
+- A miner's share is its weighted minutes divided by the total of all miners' weighted minutes.
 - A miner's weight is its share of the part that isn't burned.
 
 Minutes are whole numbers and shares are exact fractions, so every validator computes the same weights from the same dataset. A lecture is never counted twice. A dataset that lists one twice is refused.
+
+## Minute weights
+
+A minute weight says how much a lecture's live watch-minutes count when the weight is shared, in whole percent. At 100% they count as they are, which is how every lecture counted before the dataset policy `edu-v4`. A lecture watched live for 600 minutes counts as 450 at 75%, as 900 at 150%, and not at all at 0%.
+
+- Telureo sets minute weights for an agency, a channel, or one lecture, each from 0% to 200%, from a moment and until one or with no end. When several apply to a lecture, they multiply: an agency at 90% and a channel at 150% make 135%. The result is rounded to a whole percent, so a lecture's weight is a whole number from 0 to 800.
+- A lecture keeps the weight it had when it was taught, so a later change never reaches back. A weight for one lecture is the exception: it applies to that lecture at once, also after it was taught.
+- Rankings and scores keep the minutes people really watched. A minute weight changes only the shares.
+- Each lecture's row in the dataset names its weight as `minute_weight`, so anyone can check it. The earlier policies count every lecture at 100%.
+
+This is `score` in [`scoring.py`](../src/edu_subnet/scoring.py), which keeps each miner's weighted minutes as exact fractions.
 
 ## Burn
 
@@ -71,7 +84,7 @@ The rate is `BURN_RATE` in [`scoring.py`](../src/edu_subnet/scoring.py). A chang
 
 A validator burns everything when there is nothing to reward:
 
-- every miner score is zero, or
+- no lecture counts now, or every lecture that counts has a minute weight of 0%, or
 - it can't get a valid dataset from Telureo.
 
 A validator never invents scores. An unreachable or invalid dataset means a burn round, and the next round tries again.
@@ -94,6 +107,8 @@ An hour later YouTube lowers lecture A to 400. Agency 1 now scores 700 of 800, s
 
 When lecture C's 72 hours end, it stops counting. Agency 1 then holds all of the weight, until another agency's lecture starts counting.
 
+Back at the start, say lecture B had a minute weight of 50%. Agency 1's weighted minutes are 600 + 150 = 750, and Agency 2's are 100, of a total of 850. Agency 1's share is then 15/17 and Agency 2's is 2/17. Their scores in the rankings stay 900 and 100.
+
 ## What a validator refuses
 
 A validator burns the round, instead of scoring, when any of these is true of the dataset:
@@ -103,6 +118,7 @@ A validator burns the round, instead of scoring, when any of these is true of th
 - It lists a lecture twice.
 - A window opens anywhere but at one of the lecture's own checks: 48 hours after its end plus a whole number of 30-minute steps, within the 7 days.
 - A window is said to have stood still for a time that is no whole number of 30-minute steps, or for more than 30 days.
+- Under `edu-v4`, a lecture's minute weight is missing, isn't a whole number, or is outside 0 to 800.
 - It was read more than 5 minutes away from the validator's own clock.
 
 A validator takes each dataset as it is, and keeps nothing from an earlier one.
