@@ -390,3 +390,29 @@ def test_signup_says_how_to_register_a_hotkey_the_platform_does_not_know(monkeyp
     assert result.exit_code == 1 and "Platform:       telureo.com, subnet 35 on finney" in result.output
     assert "not registered on subnet 35. Register it first with btcli: btcli subnets register --netuid 35" in result.output
 
+
+
+def test_score_shows_the_minutes_the_weighted_minutes_and_the_weights(tmp_path):
+    import json
+    from datetime import datetime, timedelta, timezone
+
+    end = datetime(2026, 12, 1, 12, tzinfo=timezone.utc)
+    now = end + timedelta(hours=60)
+
+    def row(lecture_id, miner, minutes, weight):
+        return {"lecture_id": lecture_id, "tutor_id": f"t-{lecture_id}", "miner": miner, "live_minutes": minutes,
+                "actual_end_at": end.isoformat(), "completed": True, "disqualified": False,
+                "eligibility_start_at": (end + timedelta(hours=48)).isoformat(),
+                "fetched_at": (now - timedelta(minutes=10)).isoformat(), "paused_minutes": 0, "minute_weight": weight}
+
+    lectures = [row("1", "hotA@100", 1000, 50), row("2", "hotB@200", 600, 100)]
+    file = tmp_path / "data.json"
+    file.write_text(json.dumps({"scoring_policy": "edu-v4", "read_at": now.isoformat(), "row_count": 2,
+                                "lectures": lectures}))
+    result = run(["validator", "score", "--file", str(file), "--offline"])
+    assert result.exit_code == 0, result.output
+    lines = [line.split() for line in result.output.splitlines() if line.startswith("  ")]
+    # B's 600 minutes at 100% outweigh A's 1000 at 50%: 600 and 500 of 1100.
+    assert lines == [["miner", "minutes", "weighted", "weight"],
+                     ["hotB@200", "600", "600.00", "0.5455"],
+                     ["hotA@100", "1000", "500.00", "0.4545"]]

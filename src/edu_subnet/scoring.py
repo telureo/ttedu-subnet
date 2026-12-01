@@ -3,7 +3,7 @@
 Validators and the platform's ranking display use this same code, so there is no
 second reward formula. Minutes are integers and weights are exact fractions.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
@@ -33,6 +33,9 @@ class LectureRecord:
     disqualified: bool = False   # excluded under a published, auditable decision
     window_start_at: datetime | None = None  # YouTube's first answer opened the 72 hours; None until then
     paused: timedelta = timedelta(0)         # how long the window stood still while the reward was on hold
+    # How much its live watch-minutes count when the weight is shared, in percent (`edu-v4`): Telureo's minute weight
+    # for its agency, its channel and itself, fixed when it was taught. 100 under the earlier policies.
+    minute_weight: int = 100
 
 
 def is_scored(record: LectureRecord, at: datetime, eligible_miners: set[str]) -> bool:
@@ -58,19 +61,25 @@ def _unique(records: Iterable[LectureRecord]) -> list[LectureRecord]:
 
 @dataclass(frozen=True)
 class Scores:
-    tutors: dict[str, int]  # T_u
-    miners: dict[str, int]  # M_m
+    tutors: dict[str, int]  # T_u: real live watch-minutes, for rankings
+    miners: dict[str, int]  # M_m: real live watch-minutes
+    # Each miner's minutes with every lecture at its minute weight, exactly: what the weight is shared by. The same as
+    # `miners` while every weight is 100%.
+    rewards: dict[str, Fraction] = field(default_factory=dict)
 
 
 def score(records: Iterable[LectureRecord], at: datetime, eligible_miners: set[str]) -> Scores:
-    """Raw tutor and miner scores, L = I × W summed per tutor and per pinned miner."""
+    """Raw tutor and miner scores, L = I × W summed per tutor and per pinned miner, and each miner's minutes at their
+    weights. A minute weight changes the rewards only: tutors' and miners' minutes stay the minutes watched."""
     tutors: dict[str, int] = {}
     miners: dict[str, int] = {}
+    rewards: dict[str, Fraction] = {}
     for record in _unique(records):
         if is_scored(record, at, eligible_miners):
             tutors[record.tutor_id] = tutors.get(record.tutor_id, 0) + record.live_minutes
             miners[record.miner] = miners.get(record.miner, 0) + record.live_minutes
-    return Scores(tutors, miners)
+            rewards[record.miner] = rewards.get(record.miner, Fraction(0)) + Fraction(record.live_minutes * record.minute_weight, 100)
+    return Scores(tutors, miners, rewards)
 
 
 @dataclass(frozen=True)
@@ -79,12 +88,13 @@ class Weights:
     shares: dict[str, Fraction]  # miner -> exact share of the total; empty when burning
 
 
-def target_weights(miner_scores: dict[str, int]) -> Weights:
-    total = sum(miner_scores.values())
+def target_weights(miner_scores: dict[str, int] | dict[str, Fraction]) -> Weights:
+    """Each miner's exact share of the total, from its minutes at their weights (`Scores.rewards`)."""
+    total = sum(miner_scores.values(), Fraction(0))
     if total <= 0:
         return Weights(burn=True, shares={})
     return Weights(burn=False,
-                   shares={miner: Fraction(s, total) for miner, s in miner_scores.items() if s > 0})
+                   shares={miner: Fraction(s) / total for miner, s in miner_scores.items() if s > 0})
 
 
 @dataclass(frozen=True)

@@ -2,6 +2,16 @@
 
 Every change to scoring, timing, or the dataset is listed here before it takes effect.
 
+## 0.7.0, December 1, 2026
+
+- A lecture's minutes can count more or less than they are. Each lecture has a minute weight, in whole percent, and when a validator shares its weight among the miners, the lecture's live watch-minutes count at that weight. A lecture watched live for 600 minutes counts as 450 at 75%, as 900 at 150%, and not at all at 0%. So far every lecture counted at 100%.
+- Telureo sets minute weights for an agency, a channel, or one lecture, each from 0% to 200%. When several apply to a lecture, they multiply. A lecture keeps the weight it had when it was taught. Only a weight for that one lecture can change it later.
+- Rankings keep the minutes people really watched. A minute weight changes only the shares.
+- The dataset policy is `edu-v4`: as `edu-v3`, and each lecture's row names its `minute_weight`, a whole number from 0 to 800. `edu-v3`, `edu-v2` and `edu-v1` are still read, with every lecture at 100%.
+- Validators refuse a dataset whose minute weight is missing, isn't a whole number, or is outside 0 to 800.
+- `ttedu validator score` shows each miner's weighted minutes beside its minutes.
+- **Update before the switch.** Telureo serves `edu-v4` only once the validators run this version. A validator on an earlier version refuses an `edu-v4` dataset and burns its rounds until it updates.
+
 ## 0.6.0, December 1, 2026
 
 - The burn rate is 0%. The miner emission is open 100%: a validator shares all of its weight among the miners by their scores. Before, it burned 70% and shared 30%.

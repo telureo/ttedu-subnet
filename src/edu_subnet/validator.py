@@ -64,7 +64,7 @@ def plan_weights(payload: dict | None, neurons: list[Neuron], owner_hotkey: str,
         scores = scoring.score(records, read_at, set(uids))
     except (ValueError, KeyError, TypeError) as err:
         return burn(f"invalid dataset: {err}")
-    weights = scoring.target_weights(scores.miners)
+    weights = scoring.target_weights(scores.rewards)  # the minutes at their minute weights (`edu-v4`)
     if weights.burn:
         return burn("every miner score is zero", scores.miners, len(records))
     planned = {uids[m]: float(share * (1 - burned)) for m, share in weights.shares.items()}
