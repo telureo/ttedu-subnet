@@ -8,7 +8,7 @@ import random
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from fractions import Fraction
 
 from . import scoring
@@ -16,6 +16,9 @@ from .dataset import miner_ref, parse_dataset
 
 log = logging.getLogger(__name__)
 MAX_READ_SKEW_SECONDS = 300
+FETCH_TRIES = 3                   # tries a round to get a valid dataset, each with a freshly signed request
+RETRY_PAUSES_SECONDS = (10, 30)   # before the second and the third try
+KEEP_LAST_GOOD = timedelta(hours=2)  # how long the last good weights stand in when no try gives a valid dataset
 
 
 @dataclass(frozen=True)
@@ -32,6 +35,9 @@ class WeightPlan:
     miner_scores: dict[str, int]
     lectures: int
     reason: str
+    # Each miner registration's weight (hotkey@block), so a later round can keep this plan under the UIDs of then.
+    by_miner: dict[str, float] = field(default_factory=dict)
+    failed: bool = False  # no valid dataset, so nothing could be scored
 
 
 def plan_weights(payload: dict | None, neurons: list[Neuron], owner_hotkey: str, now: datetime,
@@ -48,29 +54,46 @@ def plan_weights(payload: dict | None, neurons: list[Neuron], owner_hotkey: str,
     if owner_uid is None:
         raise ValueError("The subnet owner's hotkey is not registered on the subnet, so there is no UID to burn to.")
 
-    def burn(reason: str, scores: dict | None = None, lectures: int = 0) -> WeightPlan:
-        return WeightPlan(True, {owner_uid: 1.0}, scores or {}, lectures, reason)
+    def burn(reason: str, scores: dict | None = None, lectures: int = 0, failed: bool = False) -> WeightPlan:
+        return WeightPlan(True, {owner_uid: 1.0}, scores or {}, lectures, reason, failed=failed)
 
     if burned == 1:
         return burn("the burn rate is 100%")
     if payload is None:
-        return burn("no valid dataset from the platform")
+        return burn("no valid dataset from the platform", failed=True)
     try:
         read_at, records = parse_dataset(payload)
         if abs((now - read_at).total_seconds()) > MAX_READ_SKEW_SECONDS:
-            return burn("the dataset's read time is far from this computer's clock")
+            return burn("the dataset's read time is far from this computer's clock", failed=True)
         # A miner is eligible only as the exact registration (hotkey + block) the lecture was booked under.
         uids = {miner_ref(n.hotkey, n.registration_block): n.uid for n in neurons}
         scores = scoring.score(records, read_at, set(uids))
     except (ValueError, KeyError, TypeError) as err:
-        return burn(f"invalid dataset: {err}")
+        return burn(f"invalid dataset: {err}", failed=True)
     weights = scoring.target_weights(scores.rewards)  # the minutes at their minute weights (`edu-v4`)
     if weights.burn:
         return burn("every miner score is zero", scores.miners, len(records))
-    planned = {uids[m]: float(share * (1 - burned)) for m, share in weights.shares.items()}
+    by_miner = {m: float(share * (1 - burned)) for m, share in weights.shares.items()}
+    planned = {uids[m]: weight for m, weight in by_miner.items()}
     if burned > 0:
         planned[owner_uid] = planned.get(owner_uid, 0.0) + float(burned)
-    return WeightPlan(False, planned, scores.miners, len(records), "scored")
+    return WeightPlan(False, planned, scores.miners, len(records), "scored", by_miner)
+
+
+def keep(last: WeightPlan, neurons: list[Neuron], owner_hotkey: str) -> WeightPlan:
+    """The last good plan again, unchanged, for a round with no valid dataset. Each miner registration keeps its weight
+    under its UID of now. What a registration that has left the subnet had goes to the subnet owner's UID, never to
+    whoever holds its UID now, and so does the part that was burned."""
+    owner_uid = next((n.uid for n in neurons if n.hotkey == owner_hotkey), None)
+    if owner_uid is None:
+        raise ValueError("The subnet owner's hotkey is not registered on the subnet, so there is no UID to burn to.")
+    uids = {miner_ref(n.hotkey, n.registration_block): n.uid for n in neurons}
+    kept = {miner: weight for miner, weight in last.by_miner.items() if miner in uids}
+    weights = {uids[miner]: weight for miner, weight in kept.items()}
+    rest = 1.0 - sum(weights.values())
+    if rest > 1e-9:
+        weights[owner_uid] = weights.get(owner_uid, 0.0) + rest
+    return WeightPlan(not kept, weights, last.miner_scores, last.lectures, "kept", kept)
 
 
 @dataclass
@@ -121,27 +144,48 @@ def run(fetch: Callable[[], dict], snapshot: Callable[[], tuple[list[Neuron], st
         burn_rate: Fraction | float = scoring.BURN_RATE) -> None:
     """Download, score, submit, spot-check; repeat. `rounds=None` runs forever.
 
-    A round the chain refuses or cannot be reached for (weights set too soon after a restart, a dropped
-    connection) is reported, and the next round tries again: a validator never stops over one round.
+    A try that gets no valid dataset is tried again with a freshly signed request, up to `FETCH_TRIES` a round. When
+    every try fails, the weights of the last good round stand, unchanged, for up to `KEEP_LAST_GOOD`. After that the
+    round burns: a validator never invents scores. A round the chain refuses or cannot be reached for (weights set
+    too soon after a restart, a dropped connection) is reported, and the next round tries again: a validator never
+    stops over one round.
     """
     done = 0
+    last_good: tuple[datetime, WeightPlan] | None = None  # the last plan scored from a valid dataset, and when
     while rounds is None or done < rounds:
-        try:
-            payload = fetch()
-        except Exception as err:  # an unreachable platform means a burn round, never invented scores
-            report(f"Could not get the dataset: {err}")
-            payload = None
+        payload = None
         try:
             neurons, owner_hotkey = snapshot()
-            plan = plan_weights(payload, neurons, owner_hotkey, now(), burn_rate)
-            if plan.burn:
-                report(f"Burning this round: {plan.reason}.")
-            elif float(burn_rate) > 0:
-                paid = sum(1 for score in plan.miner_scores.values() if score > 0)
-                report(f"Scored {plan.lectures} lectures, with {1 - float(burn_rate):.0%} of the weight for {paid} miners "
-                       f"and {float(burn_rate):.0%} burned.")
+            for attempt in range(1, FETCH_TRIES + 1):
+                if attempt > 1:
+                    sleep(RETRY_PAUSES_SECONDS[attempt - 2])
+                problem = None
+                try:
+                    payload = fetch()
+                except Exception as err:
+                    payload, problem = None, f"could not get the dataset: {err}"
+                plan = plan_weights(payload, neurons, owner_hotkey, now(), burn_rate)
+                if not plan.failed:
+                    break
+                report(f"Try {attempt} of {FETCH_TRIES} failed: {problem or plan.reason}.")
+            if plan.failed:
+                if last_good is not None and now() - last_good[0] <= KEEP_LAST_GOOD:
+                    at, good = last_good
+                    plan = keep(good, neurons, owner_hotkey)
+                    report(f"No valid dataset after {FETCH_TRIES} tries: keeping the weights of the round at "
+                           f"{at.astimezone(timezone.utc):%H:%M} UTC.")
+                else:
+                    report(f"Burning this round: {plan.reason}.")
             else:
-                report(f"Scored {plan.lectures} lectures, with weights for {len(plan.weights)} miners.")
+                last_good = (now(), plan)
+                if plan.burn:
+                    report(f"Burning this round: {plan.reason}.")
+                elif float(burn_rate) > 0:
+                    paid = sum(1 for score in plan.miner_scores.values() if score > 0)
+                    report(f"Scored {plan.lectures} lectures, with {1 - float(burn_rate):.0%} of the weight for {paid} miners "
+                           f"and {float(burn_rate):.0%} burned.")
+                else:
+                    report(f"Scored {plan.lectures} lectures, with weights for {len(plan.weights)} miners.")
             submit(plan.weights)
         except Exception as err:
             report(f"Could not set weights this round: {err}")

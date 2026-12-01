@@ -74,7 +74,7 @@ The full rules, with a worked example, are in [docs/incentive_mechanism.md](docs
 - **No answer, no score.** A lecture YouTube hasn't answered for within 7 days of checking is never counted.
 - **From minutes to weight.** An agency's score is the sum of its lectures' scores. For its share, each lecture's minutes count at the lecture's minute weight, 100% unless Telureo sets another, and the sum is divided by the total of all agencies', in exact arithmetic. Rankings keep the minutes people really watched.
 - **Burn rate.** It is 0% for now: the miner emission is open 100%, so the agencies share all of the weight by their shares. The rate is `BURN_RATE` in `scoring.py`, and a change to it is listed in the changelog first.
-- **Nothing to reward.** When no minutes count, or a validator can't get a valid dataset, the validator burns everything.
+- **Nothing to reward.** When no minutes count, the validator burns everything. When it can't get a valid dataset in 3 tries, it keeps the weights of its last good round for up to 2 hours, then burns.
 
 A lecture belongs to the miner registration (the hotkey and the block it registered at) its tutor belonged to when the lecture was booked. It never moves to another miner.
 

@@ -197,20 +197,75 @@ def test_follow_ups_are_checked_first():
     assert len(asked) == 1 and flags and "L1" in flags[0]
 
 
-def test_an_unreachable_platform_means_a_burn_round():
-    submitted, reports = [], []
-    payloads = iter([RuntimeError("timeout"), dataset(row("1", "hotA@100", 60))])
+def fetcher(*answers):
+    """A fetch that gives these answers in turn: an exception is raised, anything else returned."""
+    items = iter(answers)
 
     def fetch():
-        item = next(payloads)
+        item = next(items)
         if isinstance(item, Exception):
             raise item
         return item
+    return fetch
 
+
+def test_a_failed_try_is_tried_again_and_the_round_still_scores():
+    submitted, reports, pauses = [], [], []
+    fetch = fetcher(RuntimeError("timeout"), dataset(row("1", "hotA@100", 60), policy="edu-v9"),
+                    dataset(row("1", "hotA@100", 60)))
     run(fetch, lambda: (NEURONS, "owner"), submitted.append, interval_seconds=0, report=reports.append,
-        rounds=2, sleep=lambda seconds: None, now=lambda: NOW)
-    assert submitted == [{0: 1.0}, pytest.approx({1: 1.0})]  # a burn round, then the miner's whole share
-    assert "Could not get the dataset" in reports[0] and "Burning" in reports[1]
+        rounds=1, sleep=pauses.append, now=lambda: NOW)
+    assert submitted == [pytest.approx({1: 1.0})]  # the third try scored, and nothing was burned
+    assert pauses == [10, 30]
+    assert reports[0] == "Try 1 of 3 failed: could not get the dataset: timeout."
+    assert reports[1] == "Try 2 of 3 failed: invalid dataset: unsupported scoring policy 'edu-v9'."
+    assert reports[2] == "Scored 1 lectures, with weights for 1 miners."
+
+
+def test_without_a_good_round_three_failed_tries_burn():
+    submitted, reports = [], []
+    run(fetcher(*[RuntimeError("timeout")] * 3), lambda: (NEURONS, "owner"), submitted.append, interval_seconds=0,
+        report=reports.append, rounds=1, sleep=lambda _: None, now=lambda: NOW)
+    assert submitted == [{0: 1.0}]
+    assert reports == [f"Try {n} of 3 failed: could not get the dataset: timeout." for n in (1, 2, 3)] + [
+        "Burning this round: no valid dataset from the platform."]
+
+
+def test_after_three_failed_tries_the_last_good_weights_stand_unchanged():
+    submitted, reports = [], []
+    good = dataset(row("1", "hotA@100", 6000), row("2", "hotB@200", 3000))
+    fetch = fetcher(good, RuntimeError("timeout"), RuntimeError("HTTP 502"), RuntimeError("timeout"))
+    run(fetch, lambda: (NEURONS, "owner"), submitted.append, interval_seconds=1800, report=reports.append,
+        rounds=2, sleep=lambda _: None, now=lambda: NOW)
+    assert submitted[0] == pytest.approx({1: 2 / 3, 2: 1 / 3}) and submitted[1] == submitted[0]
+    assert reports[-1] == "No valid dataset after 3 tries: keeping the weights of the round at 12:00 UTC."
+
+
+def test_kept_weights_follow_each_registration_and_never_go_to_a_new_holder_of_its_uid():
+    submitted = []
+    later = [Neuron(0, "owner", 1), Neuron(1, "hotA", 100), Neuron(2, "hotC", 900)]  # hotB left, hotC holds UID 2
+    chain = iter([(NEURONS, "owner"), (later, "owner")])
+    fetch = fetcher(dataset(row("1", "hotA@100", 6000), row("2", "hotB@200", 3000)), *[RuntimeError("timeout")] * 3)
+    run(fetch, lambda: next(chain), submitted.append, interval_seconds=0, report=lambda _: None, rounds=2,
+        sleep=lambda _: None, now=lambda: NOW, burn_rate=0.7)
+    assert submitted[0] == pytest.approx({0: 0.7, 1: 0.2, 2: 0.1})
+    # hotA keeps its weight. hotB's goes to the owner's UID with the burned part, never to hotC.
+    assert submitted[1] == pytest.approx({0: 0.8, 1: 0.2})
+
+
+def test_the_last_good_weights_stand_for_two_hours_at_most():
+    submitted, reports, clock = [], [], [NOW]
+
+    def sleep(seconds):
+        clock[0] += timedelta(seconds=seconds)
+
+    fetch = fetcher(dataset(row("1", "hotA@100", 60)), *[RuntimeError("timeout")] * 6)
+    # Rounds 1 h 59 min apart: the second round's last try is 1 h 59 min 40 s after the good one, the third's 3 h 59 min.
+    run(fetch, lambda: (NEURONS, "owner"), submitted.append, interval_seconds=7140, report=reports.append,
+        rounds=3, sleep=sleep, now=lambda: clock[0])
+    assert submitted == [pytest.approx({1: 1.0}), pytest.approx({1: 1.0}), {0: 1.0}]
+    assert reports[4] == "No valid dataset after 3 tries: keeping the weights of the round at 12:00 UTC."
+    assert reports[-1] == "Burning this round: no valid dataset from the platform."
 
 
 def test_a_refused_round_does_not_stop_the_validator():
