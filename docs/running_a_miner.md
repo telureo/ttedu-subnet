@@ -79,7 +79,7 @@ Your agency gets its own public page as soon as it has a name, at `telureo.com/a
 
 ## 5. Credit
 
-Each lecture your tutors book uses 2 credits of your agency's credit. That keeps booking open to real teaching and closed to spam.
+Each lecture your tutors book uses 4 credits of your agency's credit, that is 200 alpha. That keeps booking open to real teaching and closed to spam.
 
 - A credit costs 50 alpha, the token of subnet 35. That price is fixed.
 - Your agency starts with no credits, so buy its first ones before your tutors book.
