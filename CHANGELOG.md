@@ -2,6 +2,15 @@
 
 Every change to scoring, timing, or the dataset is listed here before it takes effect.
 
+## December 23, 2026, no new version
+
+The code is unchanged, and validators need no update. The dataset now keeps the lectures a decision takes out of scoring, so anyone can see them in it:
+
+- **A lecture on hold** is in every dataset from the moment of the hold until it ends, `disqualified`, also in its first 48 hours and past its 72 hours. Before, it was there only while its checks or its 72 hours ran.
+- **A lecture Telureo removed, excluded, or stopped on air** is in every dataset for 90 days after the decision, `disqualified`.
+- Their rows carry `live_minutes` as last read, and `paused_minutes` as the window has stood still by now. `status` is `final` once Telureo no longer asks YouTube about the lecture.
+- **No weight changes.** A disqualified lecture counts for nothing, as before. A validator's log names more lectures a round, because it counts every row.
+
 ## 0.7.2, December 1, 2026
 
 - The last good weights stand in for up to 72 hours, a lecture's scoring window, instead of 2 hours. Every lecture behind them could still be counting that long, and none can after it, so a validator burns only then.
