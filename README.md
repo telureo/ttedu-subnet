@@ -11,7 +11,7 @@
 
 [![CI](https://github.com/telureo/ttedu-subnet/actions/workflows/ci.yml/badge.svg)](https://github.com/telureo/ttedu-subnet/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
+[![Python 3.11 to 3.14](https://img.shields.io/badge/python-3.11%20to%203.14-blue.svg)](pyproject.toml)
 [![Bittensor 11.3+](https://img.shields.io/badge/bittensor-11.3%2B-black.svg)](https://github.com/opentensor/bittensor)
 
 [Leaderboard](https://subnet.telureo.com) • [Telureo](https://telureo.com) • [Docs](https://docs.telureo.com) • [Whitepaper](https://docs.telureo.com/whitepaper/) • [X](https://x.com/TTeduSubnet) • [taostats](https://taostats.io/subnets/35)
@@ -76,7 +76,7 @@ The full rules, with a worked example, are in [docs/incentive_mechanism.md](docs
 - **Burn rate.** It is 0% for now: the miner emission is open 100%, so the agencies share all of the weight by their shares. The rate is `BURN_RATE` in `scoring.py`, and a change to it is listed in the changelog first.
 - **Nothing to reward.** When no minutes count, the validator burns everything. When it can't get a valid dataset in 3 tries, it keeps the weights of its last good round for up to 72 hours, a lecture's scoring window, then burns.
 
-A lecture belongs to the miner registration (the hotkey and the block it registered at) its tutor belonged to when the lecture was booked. It never moves to another miner.
+A lecture belongs to the miner registration (the hotkey and the block it registered at) its tutor teaches it for. A booked lecture that hasn't started moves with a tutor who changes agency. Once it has started, it never moves to another miner.
 
 ## Repository layout
 
@@ -104,7 +104,7 @@ ttedu-subnet/
 
 ## Installation
 
-You need Python 3.11 or newer and a Bittensor wallet.
+You need Python 3.11, 3.12, 3.13 or 3.14, and a Bittensor wallet.
 
 ```bash
 git clone https://github.com/telureo/ttedu-subnet.git

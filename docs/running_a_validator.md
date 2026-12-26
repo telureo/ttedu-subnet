@@ -17,7 +17,7 @@ A TTedu validator scores every agency by the live audience of its tutors' lectur
 
 - A hotkey registered on subnet 35 with a validator permit.
 - A small machine that stays on: 2 CPU cores and 2 GB of memory are enough, with no GPU. See [min_compute.yml](../min_compute.yml).
-- Python 3.11 or newer, and a synchronized clock. Signed requests are refused when the clock is more than a minute off.
+- Python 3.11, 3.12, 3.13 or 3.14, and a synchronized clock. Signed requests are refused when the clock is more than a minute off.
 
 ## 1. Install
 

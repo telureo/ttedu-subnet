@@ -18,7 +18,7 @@ This page is the short path from a wallet to a working agency. The complete guid
 
 - A Bittensor wallet: a coldkey, and a hotkey for the agency.
 - A little TAO for the registration fee.
-- Any computer with Python 3.11 or newer. **An agency runs no server and needs no GPU.** You use the command line a few times, on the computer that holds your coldkey. Everything else happens in your dashboard on telureo.com.
+- Any computer with Python 3.11, 3.12, 3.13 or 3.14. **An agency runs no server and needs no GPU.** You use the command line a few times, on the computer that holds your coldkey. Everything else happens in your dashboard on telureo.com.
 
 ## 1. Register a hotkey
 
@@ -56,7 +56,7 @@ ttedu miner setup
 
 It asks which wallet and hotkey to use, as btcli does. Then it sets your agency's public name and creates its account on telureo.com.
 
-Creating the account signs with your hotkey and the coldkey that owns it, which proves the agency is yours. Signing is not a transaction and can't move funds. The command prints a link that works once, for 30 minutes. Open it, give an email, confirm it with the 6-digit code, and choose a password.
+Creating the account signs with your hotkey and the coldkey that owns it, which proves the agency is yours. Signing is not a transaction and can't move funds. The command prints a link that works once, for 30 minutes. Open it, then continue with Google, or give an email, confirm it with the 6-digit code, and choose a password. The page then asks for a second step for signing in, a passkey or an authenticator app, which every agency needs before its dashboard opens.
 
 From then on you sign in on telureo.com like anyone else. Your dashboard is where your agency works: its tutors, its credit, its scores, and its public profile.
 
@@ -81,11 +81,11 @@ Your agency gets its own public page as soon as it has a name, at `telureo.com/a
 
 Each lecture your tutors book uses 4 credits of your agency's credit, that is 200 alpha. That keeps booking open to real teaching and closed to spam.
 
-- A credit costs 50 alpha, the token of subnet 35. That price is fixed.
+- A credit costs 50 alpha, the token of subnet 35. That price is fixed, and a [plan](https://docs.telureo.com/agencies/run-an-agency/#plans) for 1, 3 or 12 months lowers it by 10% to 35%.
 - Your agency starts with no credits, so buy its first ones before your tutors book.
 - Two more things use credits. A tutor's second move of a lecture uses 1 credit (the first move is free). Booking a lecture again that did not take place uses 1 credit the first time and 2 the second.
 - You buy credits under **Credit** in your dashboard, from any wallet that holds the subnet's alpha. Your agency's own miner wallet works too, so the alpha your agency earns can pay for its credits.
-- A used credit is never refunded, and credits can't be turned back into alpha.
+- A used credit is never refunded, with one exception: while your agency has a plan, a lecture its tutor cancels gives 2, 3 or all 4 of its credits back, by the plan's level. Credits can't be turned back into alpha.
 
 ## Day to day
 
