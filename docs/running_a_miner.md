@@ -115,14 +115,14 @@ Good to know:
 - A change is possible once in 30 days. It waits while a case about your agency is open, while a reward is on hold, or while a payment for credits is on its way.
 - A new hotkey under the same coldkey is the simplest to approve. With another coldkey the team asks you to confirm the request first.
 
-**After a coldkey swap on the chain** your hotkey stays the same, so no request is needed. Run `ttedu miner signup` again and open the link while you're signed in. Your account then has the new coldkey.
+**After a coldkey swap on the chain** your hotkey stays the same, so no request is needed. Run `ttedu miner signup` again, open the link while you're signed in, and press **Confirm its keys**. Your account then has the new coldkey.
 
 ## Rules that affect your rewards
 
 - **Your score is your tutors' live audience.** Only live watch-minutes count, each lecture for 72 hours. [Incentive mechanism](incentive_mechanism.md) has every rule.
 - **One lecture per tutor per day (UTC)**, 10 to 120 minutes long.
 - **A lecture counts for the registration it was booked under.** A tutor who switches agency takes their booked lectures along. Lectures already streamed stay with the old agency.
-- **If your hotkey is deregistered**, lectures streamed for that registration earn no rewards, and your tutors can switch at once. To keep your agency, [move it to a new hotkey](#change-your-agencys-keys).
+- **If your hotkey is deregistered**, lectures streamed for that registration earn no rewards, and your tutors can switch at once. Register the same hotkey again, and within about 10 minutes your agency is back, with its page, the tutors still with it, and its credit. If you had closed it, reopen it in your dashboard too. Without that hotkey, [move the agency to a new one](#change-your-agencys-keys).
 - **A reward can be put on hold.** When Telureo suspects spam, fake views, or reward farming in a lecture, the lecture earns nothing while the team looks. You and the tutor each get an email, and one of you can answer within 7 days. If nothing is wrong, the hold is lifted, and the lecture counts again and gets back the hours it missed. When the team suspects an agency as a whole, a hold can cover all its rewards, with the lectures its tutors teach while it runs. Then you alone answer, once within 7 days, and one decision ends it. [A reward on hold](https://docs.telureo.com/rules/moderation/#a-reward-on-hold) has the details.
 - **Your agency answers for its tutors' lectures.** Violations of Telureo's rules give your agency points, and at 5 points in 30 days it can't book for 30 days. [How moderation works](https://docs.telureo.com/rules/moderation/) has every level, and how to appeal.
 
