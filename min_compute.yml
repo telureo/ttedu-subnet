@@ -36,7 +36,7 @@ compute_spec:
 
     os:
       name: "Linux, macOS, or Windows"
-      version: "any that runs Python 3.11 or newer"
+      version: "any that runs Python 3.11 to 3.14"
 
   validator:
 
@@ -63,7 +63,7 @@ compute_spec:
 
     os:
       name: "Ubuntu"
-      version: 22.04          # or newer, or any system that runs Python 3.11 or newer
+      version: 22.04          # or newer, or any system that runs Python 3.11 to 3.14
 
 network_spec:
   bandwidth:

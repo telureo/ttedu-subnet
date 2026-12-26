@@ -16,7 +16,7 @@ Thank you for helping. TTedu's code is small on purpose: agencies and validators
 
 ## Set up
 
-You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
+You need Python 3.11, 3.12, 3.13 or 3.14, and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 git clone https://github.com/telureo/ttedu-subnet.git

@@ -12,8 +12,8 @@ if command -v uv >/dev/null 2>&1; then
   uv sync --locked --no-dev
 else
   python="${PYTHON:-python3}"
-  if ! "$python" -c 'import sys; sys.exit(0 if sys.version_info[:2] >= (3, 11) else 1)'; then
-    echo "ttedu needs Python 3.11 or newer. This computer has $("$python" --version 2>&1)."
+  if ! "$python" -c 'import sys; sys.exit(0 if (3, 11) <= sys.version_info[:2] <= (3, 14) else 1)'; then
+    echo "ttedu needs Python 3.11, 3.12, 3.13 or 3.14. This computer has $("$python" --version 2>&1)."
     exit 1
   fi
   if ! "$python" -m venv .venv; then
